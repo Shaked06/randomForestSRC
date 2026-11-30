@@ -275,6 +275,10 @@ generic.predict.rfsrc <-
   if (!is.null(user.option$use.uno) && isTRUE(user.option$use.uno)) {
     use.uno <- TRUE
   }
+  ## Forests grown with positive entry times never use Uno weights (see rfsrc).
+  if (any(entry.time > 0)) {
+    use.uno <- FALSE
+  }
   ## ----------------------------------------------------------------
   ## From the native code's perspective, PRED mode can process one
   ## or two data sets.  If one data set is sent in, we assume
