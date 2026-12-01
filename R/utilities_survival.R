@@ -1232,13 +1232,15 @@ get.auct.survival <- function(o,
                               papply = lapply,
                               times = NULL,
                               conf.int = FALSE,
-                              entry.time = NULL) {
+                              entry.time = NULL,
+                              admin.cutoff = Inf) {
   if (!is.null(entry.time)) {
     if (!identical(conf.int, FALSE)) {
-      stop("Confidence intervals are not implemented for entry-conditioned AUC scoring.")
+      stop("Confidence intervals are not implemented for left-truncated AUC scoring.")
     }
     out <- get.auc.survival.lt(o, subset, match.arg(cens.model), papply,
-                               entry.time, times = times)
+                               entry.time, times = times,
+                               admin.cutoff = admin.cutoff)
     out$auct.score <- data.frame(time = out$auc$time, auct = out$auc$auc)
     return(out)
   }
@@ -1508,12 +1510,13 @@ get.uno.weights <- function(time, status) {
 ## Compatibility name used by the thesis simulations. Upstream's canonical
 ## helper is get.auct.survival(); retain the established auc/iauc fields here.
 get.auc.survival <- function(o, subset = NULL, cens.model = c("km", "rfsrc"),
-                             papply = lapply, entry.time = NULL, times = NULL) {
+                             papply = lapply, entry.time = NULL, times = NULL,
+                             admin.cutoff = Inf) {
   if (is.null(o)) return(NULL)
   cens.model <- match.arg(cens.model)
   if (!is.null(entry.time)) {
     return(get.auc.survival.lt(o, subset, cens.model, papply, entry.time,
-                               times = times))
+                               times = times, admin.cutoff = admin.cutoff))
   }
   out <- get.auct.survival(o, subset, cens.model, papply, times = times)
   out$auc <- data.frame(time = out$auct.score$time, auc = out$auct.score$auct)

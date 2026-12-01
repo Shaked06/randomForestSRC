@@ -27,11 +27,12 @@ get.brier.survival(o, subset = NULL,
 
 get.auct.survival(o, subset = NULL,
   cens.model = c("km", "rfsrc"), papply = lapply,
-  times = NULL, conf.int = FALSE, entry.time = NULL)
+  times = NULL, conf.int = FALSE, entry.time = NULL,
+  admin.cutoff = Inf)
 
 get.auc.survival(o, subset = NULL,
   cens.model = c("km", "rfsrc"), papply = lapply,
-  entry.time = NULL, times = NULL)
+  entry.time = NULL, times = NULL, admin.cutoff = Inf)
 
 plotBrierAUC(x, subset = NULL,
   cens.model = c("km", "rfsrc"), papply = lapply,
@@ -52,6 +53,12 @@ get.cindex(time, censoring, predicted, weight, fast, do.trace = FALSE, entry = N
     validation outcomes and entries are used only for evaluation. Supplying
     entry times selects the entry-conditioned score among enrolled subjects.
     Confidence intervals for this LT score are not implemented.}
+
+  \item{admin.cutoff}{For the left-truncated AUC only: the administrative
+    end of follow-up, if the study has one (default \code{Inf}, none).
+    Subjects still followed at this time are treated as stopped by the
+    study end rather than as censoring events when estimating the
+    probability of being under observation.}
 
   \item{x, o}{A fitted or prediction object of class \code{(rfsrc, grow)}
     or \code{(rfsrc, predict)}. The functions \code{get.brier.survival},
@@ -155,7 +162,19 @@ get.cindex(time, censoring, predicted, weight, fast, do.trace = FALSE, entry = N
   and estimate censoring with delayed-entry risk sets. The \code{km}
   option uses product-limit Kaplan--Meier censoring survival, with failures
   removed before censoring at tied times, matching the upstream convention.
-  No additional entry-distribution weights are used.
+  No additional entry-distribution weights are used for the Brier score.
+
+  With \code{entry.time}, \code{get.auc.survival} and
+  \code{get.auct.survival} instead compute the time-dependent AUC for
+  left-truncated data of Li (2017) and Li et al. (2025). It targets the
+  cumulative/dynamic AUC of the source population, using the predicted
+  survival from time zero as the marker. Cases (an event by time t) are
+  weighted by one over the estimated probability of being under
+  observation at their event time; this probability combines the entry
+  distribution (estimated with the weights of Wang, 1991) and the
+  residual censoring distribution. Controls are subjects who have
+  entered and are still under observation after t. The \code{cens.model}
+  argument does not affect this score.
   \code{get.auc.survival} is the compatibility name used by the thesis;
   it returns \code{auc} and descriptive time-average \code{iauc} fields.
   \code{get.auct.survival} additionally provides upstream's
@@ -438,6 +457,18 @@ get.cindex(time, censoring, predicted, weight, fast, do.trace = FALSE, entry = N
   Hemant Ishwaran and Udaya B. Kogalur
 }
 \references{
+  Li S. (2017). Estimating time-dependent ROC curves using data under
+  prevalent sampling, \emph{Statistics in Medicine}, 36:1285--1301.
+
+  Li K., Acharjee M.K., Wang Y., Selukar S., Mirzaei S., Yasui Y. and
+  Srivastava D.K. (2025). Cumulative/dynamic time-dependent ROC analysis
+  for left-truncated and right-censored data. arXiv preprint
+  arXiv:2509.05693.
+
+  Wang M.-C. (1991). Nonparametric estimation from cross-sectional
+  survival data, \emph{Journal of the American Statistical Association},
+  86:130--143.
+
   Gerds T.A. and Schumacher M. (2006). Consistent estimation of the
   expected Brier score in general survival models with right-censored
   event times, \emph{Biometrical Journal}, 48:1029--1040.
