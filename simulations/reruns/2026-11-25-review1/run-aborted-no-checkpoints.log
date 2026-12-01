@@ -1,0 +1,7 @@
+START 2026-11-24 23:24:22 UTC reps 100 workers 2 
+
+SCENARIO 01_cox_random_forerst_lt started 2026-11-25 01:24:23 
+running 100 reps x 6 fits on 2 cores (respawned/batch), t* = 11.84...
+    2/100  (1.8 min elapsed, ~90.1 min left)
+    4/100  (3.7 min elapsed, ~89.8 min left)
+    6/100  (6.0 min elapsed, ~94.7 min left)

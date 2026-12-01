@@ -1,0 +1,9 @@
+{
+  "state": "complete",
+  "source_commit": "1802cc3",
+  "training_subjects_per_replication": 5000,
+  "trees_per_forest": 500,
+  "test_subjects_per_replication": 2000,
+  "n_rep": [100, 100, 100, 20, 12, 12],
+  "completed_utc": "2026-11-25 11:38:58 UTC"
+}

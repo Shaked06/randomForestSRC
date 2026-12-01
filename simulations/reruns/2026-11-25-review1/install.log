@@ -1,0 +1,79 @@
+* installing *source* package ‘randomForestSRC’ ...
+** this is package ‘randomForestSRC’ version ‘3.9.7’
+** using staged installation
+** libs
+using C compiler: ‘Apple clang version 21.0.0 (clang-2100.1.1.101)’
+using SDK: ‘MacOSX26.5.sdk’
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c R_init_randomForestSRC.c -o R_init_randomForestSRC.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c bootstrap.c -o bootstrap.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c classification.c -o classification.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c diagnostic.c -o diagnostic.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c entryGeneric.c -o entryGeneric.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c factorOps.c -o factorOps.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c importance.c -o importance.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c importanceAnti.c -o importanceAnti.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c importancePerm.c -o importancePerm.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c importanceRand.c -o importanceRand.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c impute.c -o impute.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c internal.c -o internal.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c leafLink.c -o leafLink.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c marginal.c -o marginal.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c nodeOps.c -o nodeOps.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c nrutil.c -o nrutil.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c partial.c -o partial.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c polarity.c -o polarity.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c processEnsemble.c -o processEnsemble.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c quantile.c -o quantile.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c random.c -o random.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c regression.c -o regression.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c rfsrc.c -o rfsrc.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c rfsrcUtil.c -o rfsrcUtil.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c sampling.c -o sampling.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c sexpOutgoing.c -o sexpOutgoing.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c sortedLink.c -o sortedLink.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c split.c -o split.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitClas.c -o splitClas.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitCustom.c -o splitCustom.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitCustomDriver.c -o splitCustomDriver.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitGreedy.c -o splitGreedy.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitMahalanobis.c -o splitMahalanobis.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitMult.c -o splitMult.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitQuantile.c -o splitQuantile.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitRegr.c -o splitRegr.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitSurv.c -o splitSurv.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitUtil.c -o splitUtil.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c splitUtilSurv.c -o splitUtilSurv.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c stack.c -o stack.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c stackOutput.c -o stackOutput.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c stackOutputQQ.c -o stackOutputQQ.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c stackParallel.c -o stackParallel.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c stackPreDefined.c -o stackPreDefined.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c survival.c -o survival.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c survivalE.c -o survivalE.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c svdUtil.c -o svdUtil.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c termOps.c -o termOps.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c trace.c -o trace.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c tree.c -o tree.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c treeJIT.c -o treeJIT.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c treeUtil.c -o treeUtil.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c cindex.c -o cindex.o
+cindex.c:155:9: warning: variable 'v' set but not used [-Wunused-but-set-variable]
+  155 |   char *v;
+      |         ^
+1 warning generated.
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c distance.c -o distance.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c entry.c -o entry.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c error.c -o error.o
+clang -arch arm64 -I"/Library/Frameworks/R.framework/Resources/include" -DNDEBUG -Ishared  -I/opt/R/arm64/include    -fPIC  -falign-functions=64 -Wall -g -O2  -c nativeUtil.c -o nativeUtil.o
+clang -arch arm64 -dynamiclib -Wl,-headerpad_max_install_names -undefined dynamic_lookup -L/Library/Frameworks/R.framework/Resources/lib -L/opt/R/arm64/lib -o randomForestSRC.so R_init_randomForestSRC.o bootstrap.o classification.o diagnostic.o entryGeneric.o factorOps.o importance.o importanceAnti.o importancePerm.o importanceRand.o impute.o internal.o leafLink.o marginal.o nodeOps.o nrutil.o partial.o polarity.o processEnsemble.o quantile.o random.o regression.o rfsrc.o rfsrcUtil.o sampling.o sexpOutgoing.o sortedLink.o split.o splitClas.o splitCustom.o splitCustomDriver.o splitGreedy.o splitMahalanobis.o splitMult.o splitQuantile.o splitRegr.o splitSurv.o splitUtil.o splitUtilSurv.o stack.o stackOutput.o stackOutputQQ.o stackParallel.o stackPreDefined.o survival.o survivalE.o svdUtil.o termOps.o trace.o tree.o treeJIT.o treeUtil.o cindex.o distance.o entry.o error.o nativeUtil.o -F/Library/Frameworks/R.framework/.. -framework R
+installing to /Users/shakedcaspi/Documents/tau/randomForestSRC/simulations/reruns/2026-11-25-review1/library/00LOCK-claude-8e05/00new/randomForestSRC/libs
+** R
+** data
+** demo
+** inst
+** byte-compile and prepare package for lazy loading
+** help
+*** installing help indices
+** building package indices
+** checking absolute paths in shared objects and dynamic libraries
+* DONE (randomForestSRC)

@@ -1,0 +1,36 @@
+START 2026-11-25 10:55:05 UTC reps 100 workers 3 
+SCENARIO 01_cox_random_forerst_lt already done
+SCENARIO 02_flexihaz_gompertz_lt already done
+SCENARIO 03_rist_scenario1_lt already done
+
+SCENARIO 04_rist_scenario2_lt started 2026-11-25 12:55:05 
+running 20 reps x 4 fits on 3 cores (respawned/batch), t* = 0.8743...
+    3/20  (2.0 min elapsed, ~11.6 min left)
+    6/20  (4.2 min elapsed, ~9.8 min left)
+    9/20  (6.2 min elapsed, ~7.6 min left)
+   12/20  (8.3 min elapsed, ~5.6 min left)
+   15/20  (10.4 min elapsed, ~3.5 min left)
+   18/20  (12.5 min elapsed, ~1.4 min left)
+   20/20  (14.2 min elapsed, ~0.0 min left)
+SCENARIO 04_rist_scenario2_lt completed 2026-11-25 13:09:17 
+
+SCENARIO 05_rist_scenario3_lt started 2026-11-25 13:09:17 
+running 12 reps x 4 fits on 2 cores (respawned/batch), t* = 2.145...
+    2/12  (2.5 min elapsed, ~12.3 min left)
+    4/12  (4.9 min elapsed, ~9.8 min left)
+    6/12  (7.4 min elapsed, ~7.4 min left)
+    8/12  (9.7 min elapsed, ~4.9 min left)
+   10/12  (12.2 min elapsed, ~2.4 min left)
+   12/12  (14.6 min elapsed, ~0.0 min left)
+SCENARIO 05_rist_scenario3_lt completed 2026-11-25 13:23:55 
+
+SCENARIO 06_rist_scenario4_lt started 2026-11-25 13:23:55 
+running 12 reps x 4 fits on 2 cores (respawned/batch), t* = 1.88...
+    2/12  (2.5 min elapsed, ~12.3 min left)
+    4/12  (4.9 min elapsed, ~9.9 min left)
+    6/12  (7.4 min elapsed, ~7.4 min left)
+    8/12  (9.9 min elapsed, ~5.0 min left)
+   10/12  (12.6 min elapsed, ~2.5 min left)
+   12/12  (15.0 min elapsed, ~0.0 min left)
+SCENARIO 06_rist_scenario4_lt completed 2026-11-25 13:38:58 
+ALL SCENARIOS COMPLETED

@@ -1,0 +1,24 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+In many studies, people join some time after their own starting point, for
+example years after their diagnosis. People who die before they would have
+joined are never seen. This is called left truncation.
+
+The \pkg{} R package fits random survival forests, but it assumes that every
+subject is observed from their starting point. With left-truncated data, it
+therefore counts people as ``at risk'' during the time before they joined,
+when they could not yet have been seen to die. This makes the estimated risk
+too low and the predicted survival too high. This thesis extends the package
+to left-truncated, right-censored, single-event data. Each subject's entry
+time is now used when choosing splits with the log-rank rule and when
+estimating survival in the terminal nodes, so that a subject counts as at risk
+only after they have entered. When all entry times are zero, the package gives
+the same results as before.
+
+We test the extension in a simulation study with six scenarios. In each
+replication we draw one left-truncated sample and fit a Cox model and a random
+survival forest twice on it: once ignoring the entry times and once using
+them. Because both fits use the same data, the difference between them shows
+the effect of using entry times alone. Each scenario has 100 replications.
+
+.. TBD ...

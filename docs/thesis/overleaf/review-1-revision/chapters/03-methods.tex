@@ -1,0 +1,270 @@
+\chapter{Extending randomForestSRC to Left Truncation}\label{ch:extension}
+The extension changes one thing in the forest of Section~2.2.2: every number
+at risk counts a subject only from their entry time, as in
+Equation~\eqref{eq:risk}. This chapter shows where that change enters
+(Sections~\ref{sec:split}--\ref{sec:node}), how it is exposed to the user
+(Section~\ref{sec:scope}), and which entry-aware prediction scores the
+package provides (Section~\ref{sec:package-scores}).
+
+\section{Entry-aware splitting}\label{sec:split}
+Consider a node and a candidate split on one covariate at a cutpoint, giving
+daughter nodes 1 and 2. Let $t_1<\cdots<t_D$ be the distinct event times in
+the node and $d_j$ and $d_{j1}$ the numbers of events at $t_j$ in the node and
+in daughter~1. The entry-aware numbers at risk are
+\[
+ Y^{\mathrm{LT}}(t_j)=\sum_{i\in\text{node}}\ind(L_i\leq t_j\leq\widetilde T_i),
+ \qquad
+ Y_1^{\mathrm{LT}}(t_j)=\sum_{i\in\text{daughter 1}}\ind(L_i\leq t_j\leq\widetilde T_i).
+\]
+The log-rank statistic is the one of Section~2.2.2 with these counts:
+\[
+ Z^{\mathrm{LT}}=\frac{\sum_{j=1}^{D}(O_j-E_j^{\mathrm{LT}})}{\sqrt{\sum_{j=1}^{D}V_j^{\mathrm{LT}}}},
+\]
+where $O_j=d_{j1}$ as before and
+\[
+ E_j^{\mathrm{LT}}=d_j\frac{Y_1^{\mathrm{LT}}(t_j)}{Y^{\mathrm{LT}}(t_j)},\qquad
+ V_j^{\mathrm{LT}}=\frac{Y_1^{\mathrm{LT}}(t_j)}{Y^{\mathrm{LT}}(t_j)}
+ \left(1-\frac{Y_1^{\mathrm{LT}}(t_j)}{Y^{\mathrm{LT}}(t_j)}\right)
+ d_j\,\frac{Y^{\mathrm{LT}}(t_j)-d_j}{Y^{\mathrm{LT}}(t_j)-1}.
+\]
+Event times with $Y^{\mathrm{LT}}(t_j)\leq1$ are left out of the variance,
+where it is not defined. The split with the largest $|Z^{\mathrm{LT}}|$ is
+chosen. The event counts and the selection rule are unchanged; only the
+numbers at risk, and through them the expected events and the variance,
+change. Without the change, a subject who enters after $t_j$ adds to
+$Y(t_j)$, and to $Y_1(t_j)$ if they are in daughter~1, although they cannot
+die at $t_j$. The expected events in each daughter are then computed from the
+wrong group sizes, and a different split can be chosen.
+
+\section{Terminal-node estimates and predictions}\label{sec:node}
+In a terminal node $h$ with distinct event times $t_{1,h}<\cdots<t_{J_h,h}$
+and event counts $d_{j,h}$, the entry-aware number at risk is
+\[
+ Y_{j,h}^{\mathrm{LT}}=\sum_{i\in h}\ind(L_i\leq t_{j,h}\leq\widetilde T_i),
+\]
+and the Nelson--Aalen and Kaplan--Meier estimates of Section~2.2.2 become
+\[
+ \widehat H_h^{\mathrm{LT}}(t)=\sum_{t_{j,h}\leq t}\frac{d_{j,h}}{Y_{j,h}^{\mathrm{LT}}},\qquad
+ \widehat S_h^{\mathrm{LT}}(t)=\prod_{t_{j,h}\leq t}\left(1-\frac{d_{j,h}}{Y_{j,h}^{\mathrm{LT}}}\right).
+\]
+Counting subjects who have not yet entered would make each
+$Y_{j,h}$ too large, so the hazard would be too small and the predicted
+survival too high.
+
+The ensemble is formed as in Section~2.2.2. A subject is dropped down every
+tree by their covariates, and the forest averages the node estimates:
+\[
+ \bar H^{\mathrm{LT}}(t\mid X)=\frac1B\sum_{b=1}^{B}\widehat H_b^{\mathrm{LT}}(t\mid X),\qquad
+ \bar S^{\mathrm{LT}}(t\mid X)=\frac1B\sum_{b=1}^{B}\widehat S_b^{\mathrm{LT}}(t\mid X).
+\]
+For a subject in the training data, the same averages are taken only over the
+trees that did not use that subject (the OOB trees $\mathcal B_i$).
+
+The package's predicted survival curve is $\bar S^{\mathrm{LT}}$, the average
+of the trees' Kaplan--Meier curves. It is not computed as
+$\exp\{-\bar H^{\mathrm{LT}}(t\mid X)\}$: averaging first and then
+converting gives a different curve. For example, two trees with survival
+$0.82$ and $0.37$ at some time (cumulative hazards about $0.2$ and $1.0$) give
+$(0.82+0.37)/2\approx0.59$ by averaging survival, but $e^{-0.6}\approx0.55$
+by converting the averaged hazard.
+
+These predictions describe survival from time zero. Entry is not needed to
+drop a subject down the trees, so a new subject needs only their covariates.
+If a prediction for a subject who has already entered at time $L$ is wanted,
+it is obtained by conditioning, $\bar S^{\mathrm{LT}}(t\mid X)/\bar
+S^{\mathrm{LT}}(L^-\mid X)$ for $t\geq L$ (Section~2.1).
+
+\section{Using the extension in the package}\label{sec:scope}
+The user supplies one entry time per row of the data:
+\texttt{rfsrc(Surv(time, status) \textasciitilde{} ., data, entry.time = L)}.
+
+The package checks that every entry time is finite, non-negative, and no
+later than the subject's observed time $\widetilde T_i$. When rows with
+missing values are removed, their entry times are removed with them, so the
+remaining entry times stay matched to their rows.
+
+Entry times are stored in the fitted forest. They are therefore kept when the
+forest is saved and restored, used for prediction, or refitted on a subset or
+resample of the data, and they are used when held-out subjects are scored
+during tuning.
+
+Entry times are supported for single-event survival data with the default
+log-rank splitting rule and with random splitting, which ignores the outcome.
+Other survival splitting rules have not been adapted, and the package stops
+with an error if they are combined with positive entry times. This thesis
+evaluates log-rank forests.
+
+When all entry times are zero, Equation~\eqref{eq:risk} reduces to the
+ordinary at-risk indicator and the package gives exactly the same results as
+without entry times. This shows that the original behavior is preserved, but
+not that positive entry times are handled correctly; the simulations of
+Chapter~\ref{ch:simulations} test that.
+
+\section{Entry-aware prediction scores in the package}\label{sec:package-scores}
+After fitting, the package can score a forest's predictions against the
+observed outcomes. For a fitted forest these scores use the OOB predictions
+of the training subjects; for \texttt{predict()} on new data they use the
+predictions of the full forest for the new subjects. Our extension does not
+change this choice. It changes which subjects and pairs are compared and how
+predictions are conditioned on entry. The original package has three tools
+for scoring survival predictions: concordance, the Brier score, and the
+time-dependent AUC. We extended each of them to accept entry times;
+Sections~\ref{sec:package-cindex}--\ref{sec:package-auc} give the details.
+
+These scores must be adjusted for left truncation for the same reason as the
+forest itself. The original versions treat a subject as under observation
+before they entered. A subject who entered at year 5 is then counted as
+``alive at year 3'' and compared with those who died at year 3, although we
+know they were alive only because they survived long enough to enter. This
+makes the model look better than it is. The entry-aware concordance compares
+only pairs in which the later subject had already entered. The entry-aware
+Brier score scores only subjects who had entered, conditions each prediction
+on survival to entry, and estimates its censoring weights with entry-aware
+risk sets. The AUC uses a published weighting instead
+(Section~\ref{sec:package-auc}).
+
+The scores are needed only to evaluate a model, not to predict with it. If
+the data being scored are not left-truncated, the original scores can be used
+as before; with all entry times zero, the entry-aware versions give the same
+values, up to rounding error.
+
+\subsection{Concordance (C-index)}\label{sec:package-cindex}
+Concordance asks whether the model ranks people correctly: does the person
+who dies first get a higher predicted risk? To rank people we need one number
+per person, but the model predicts a whole survival curve. Following
+\citet{ishwaran2008}, the package summarizes the curve by the ensemble
+mortality, the cumulative hazard added up over the time grid
+$t_1<\cdots<t_K$ at which the forest gives its predictions:
+\begin{equation}\label{eq:mortality}
+ \widehat M_i=\sum_{k=1}^{K}\bar H(t_k\mid X_i).
+\end{equation}
+A higher $\widehat M_i$ means a higher predicted risk.
+
+Concordance is the share of comparable pairs in which the subject who died
+first had the higher $\widehat M$. With right-censored data, a pair is
+comparable when subject $i$ has an observed event and subject $j$ is still
+under observation at that time. With entry times, subject $j$ must also have
+entered by then \citep{hartman2023}:
+\begin{equation}
+ C^{\mathrm{LT}}=
+ \frac{\sum_{i\neq j}\delta_i\,\ind(\widetilde T_i<\widetilde T_j)\,
+       \ind(L_j\leq\widetilde T_i)\,\ind(\widehat M_i>\widehat M_j)}
+      {\sum_{i\neq j}\delta_i\,\ind(\widetilde T_i<\widetilde T_j)\,
+       \ind(L_j\leq\widetilde T_i)}.
+\end{equation}
+Pairs with tied risk scores count as one half. Without the factor
+$\ind(L_j\leq\widetilde T_i)$ this is Harrell's concordance. Entry times are
+used only to decide which pairs can be compared; the risk score is unchanged.
+This concordance is computed with \texttt{get.cindex(..., entry = L)}, and our
+tests check that it equals that of \texttt{survival::concordance} with a
+\texttt{(start, stop, event)} response.
+
+After fitting, the package also reports concordance automatically, as the
+forest's OOB error rate $1-C^{\mathrm{LT}}$.
+
+\subsection{Brier score}\label{sec:package-brier}
+The Brier score at time $t$ compares each subject's predicted survival with
+their actual status at $t$. It is the squared difference between the
+prediction and 1 if the subject is alive, or 0 if they have died. It is
+computed with \texttt{get.brier.survival(o, entry.time = L)}. With
+right-censored data, the status at $t$ of a subject censored before $t$ is
+unknown. Following \citet{graf1999}, as in the original package, such
+subjects are left out, and the others are weighted by the inverse of the
+probability of not being censored.
+
+Here $G(t)=P(C>t)$ is the probability of not yet being censored at time $t$,
+where $C$ is the censoring time. The package estimates it by a Kaplan--Meier
+estimate with the roles of events and censorings switched, using the
+entry-aware numbers at risk:
+\[
+ \widehat G(t)=\prod_{s_k\leq t}\left(1-\frac{c_k}{Y^{\mathrm{LT}}(s_k)-d_k}\right),
+ \qquad
+ Y^{\mathrm{LT}}(s)=\sum_{i=1}^{n}\ind(L_i\leq s\leq\widetilde T_i),
+\]
+where $s_1<s_2<\cdots$ are the distinct censoring times, $c_k$ is the number
+of subjects censored at $s_k$, and $d_k$ the number of events at $s_k$. When
+an event and a censoring happen at the same time, the event is counted first,
+as in the original package. One curve $\widehat G$ is estimated from all
+subjects. The package also offers \texttt{cens.model = "rfsrc"}, which
+estimates $G$ separately for each subject with a censoring forest; with entry
+times, that forest is itself fitted with \texttt{entry.time = L}.
+
+For example, if $\widehat G(t)=0.8$, then a subject has an 80\% chance of
+not yet having been censored by $t$. The subjects whose status at
+$t$ is known then each count as $1/0.8=1.25$ subjects, standing in for those
+censored before $t$. A subject who entered at $L_i$ could not have been
+censored before entering, so the probability is counted from entry: the
+weight is $\widehat G(L_i^-)/\widehat G(t)$ rather than $1/\widehat G(t)$.
+
+With entry times, three things change compared with the original score. Only
+subjects who have entered by $t$ are scored. A subject who entered at $L_i$
+was known to be alive at entry, so their prediction is conditioned on that,
+\[
+ q_i(t)=\frac{\widehat S(t\mid X_i)}{\widehat S(L_i^-\mid X_i)},
+ \qquad t\geq L_i.
+\]
+Finally, the censoring weights are counted from entry, as above. With
+$\mathcal E_t=\{i:L_i\leq t\}$ the subjects who entered by $t$ and
+$n_t=|\mathcal E_t|$,
+\begin{align}
+ \mathrm{BS}^{\mathrm{LT}}(t)
+ =\frac{1}{n_t}\sum_{i\in\mathcal E_t}
+ \Bigg[&
+ \delta_i\ind(\widetilde T_i\leq t)\,q_i(t)^2
+        \frac{\widehat G(L_i^-)}{\widehat G(\widetilde T_i^-)}
+ \nonumber\\
+ &+\ind(\widetilde T_i>t)\{1-q_i(t)\}^2
+        \frac{\widehat G(L_i^-)}{\widehat G(t)}
+ \Bigg].
+\end{align}
+The first term scores subjects who died by $t$, the second those still alive
+after $t$; subjects censored by $t$ contribute zero but stay in $n_t$. The
+weights assume that censoring is unrelated to the event time and that its
+rate does not depend on covariates or entry. Censoring weights conditioned on
+entry in this way are also used in the \texttt{LTRCforests} package
+\citep{ltrcforests}. Conditioning the prediction on entry and scoring only
+entered subjects are our additions; we know of no published estimator of this
+exact form.
+
+\subsection{Time-dependent AUC}\label{sec:package-auc}
+The AUC at time $t$ asks whether subjects who died by $t$ received a lower
+predicted survival at $t$ than subjects still alive after $t$. It is the
+cumulative/dynamic AUC of \citet{heagerty2000}. Without entry times the
+package estimates it with the censoring weights of \citet{uno2007} and
+\citet{hungchiang2010}. With entry times,
+\texttt{get.auc.survival(o, entry.time = L)} uses the estimator of
+\citet{li2017roc} and \citet{li2025roc}, which targets the AUC in the whole
+population, not only among the entered subjects. The prediction compared is
+the survival from time zero, $\widehat S(t\mid x_i)$. The cases are the
+subjects who died by $t$,
+$\mathcal D_t=\{i:\delta_i=1,\ \widetilde T_i\leq t\}$, and the controls are
+the subjects who had entered by $t$ and were still under observation after
+$t$, $\mathcal A_t=\{j:L_j\leq t<\widetilde T_j\}$:
+\begin{equation}
+ \mathrm{AUC}^{\mathrm{LT}}(t)=
+ \frac{\sum_{i\in\mathcal D_t}\sum_{j\in\mathcal A_t}
+       w_i\,\ind\bigl(\widehat S(t\mid x_i)<\widehat S(t\mid x_j)\bigr)}
+      {\Bigl(\sum_{i\in\mathcal D_t}w_i\Bigr)\,|\mathcal A_t|},
+ \qquad w_i=1/\widehat\pi(\widetilde T_i).
+\end{equation}
+Here $\pi(t)$ is the probability that a subject from the population has
+entered by $t$ and is not yet censored at $t$. A subject who dies early is
+seen only if they entered before dying, so early cases are under-represented
+in the sample; the weight $1/\widehat\pi$ makes each observed case count for
+those like them who were missed. Controls need no weight: every subject alive
+at $t$ has the same chance $\pi(t)$ of being in the control set, so a common
+weight would cancel. The probability is estimated as
+$\widehat\pi(t)=\sum_{i:L_i\leq t}v_i\,\widehat G_W(t-L_i)\big/\sum_i v_i$,
+where $v_i=1/\widehat S_{\mathrm{KM}}(L_i^-)$ are the weights of
+\citet{wang1991} that recover the population's entry distribution
+($\widehat S_{\mathrm{KM}}$ is the entry-aware Kaplan--Meier of all
+subjects), and $\widehat G_W$ is the Kaplan--Meier of the time from entry to
+censoring. If the study has a fixed end date, subjects still followed at that
+date are treated as stopped by the study end, not as censored (argument
+\texttt{admin.cutoff}). Pairs with tied predictions count as one half. With
+all entry times zero, $\widehat\pi$ reduces to the usual censoring weights and
+the score equals that of the original package.
+
+The concordance and Brier score describe the subjects who were observed, those
+who survived long enough to enter the study. The AUC, through its weights,
+describes the whole population.

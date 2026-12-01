@@ -1,0 +1,9 @@
+replications: 200  errors: 0 
+                    folder rsf_surv rsf_oob rsf_err     cox_surv     cox_coef
+1 01_cox_random_forerst_lt        0       0       0 1.032507e-14 6.217249e-15
+2  02_flexihaz_gompertz_lt        0       0       0 9.492407e-15 1.398881e-14
+3     03_rist_scenario1_lt        0       0       0 6.594725e-14 6.692043e-14
+4     04_rist_scenario2_lt        0       0       0 6.716849e-15 1.742660e-14
+5     05_rist_scenario3_lt        0       0       0 1.931788e-14 1.990075e-14
+6     06_rist_scenario4_lt        0       0       0 2.875478e-14 3.324424e-14
+overall max: RSF 0  Cox 6.692043e-14 

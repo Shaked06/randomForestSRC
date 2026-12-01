@@ -1,0 +1,202 @@
+\chapter{Simulation Study}\label{ch:simulations}
+\section{Design and comparisons}
+The study contains six data-generating processes (scenarios), each repeated
+\SimReplications{} times (Table~\ref{tab:hyperparameters}). In each
+replication we draw one left-truncated sample and fit Cox regression and a
+log-rank random survival forest twice on it: once with all entry times set to
+zero (\emph{entry-blind}) and once with the observed entry times
+(\emph{entry-aware}). Because both fits use the same data, the difference
+between them shows the effect of using entry times alone. The entry-blind fit
+uses the same people as the entry-aware fit; it only ignores when they
+entered. People who died before they could enter are missing from both. These
+four fits form the main comparison, and the quantity of interest is the
+change within each model from entry-blind to entry-aware fitting.
+
+Each replication also includes three benchmarks that help read the main
+comparison. First, a reference sample: a second sample of the same size from
+the same population, with no truncation (all entry times zero) and the same
+censoring rule. Cox and the forest are fitted to it with entry times zero. Its
+error shows how well each model can do when no one is missing, so the gap
+between the entry-aware fit and the reference fit is the cost of truncation.
+Second, Kaplan--Meier curves without covariates, computed once ignoring and
+once using the entry times; they predict the same curve for everyone and show
+the error of a model that ignores the covariates. Third, the true survival
+curves, which give the best value each score can reach.
+
+We also checked that setting all entry times to zero gives the same results
+as not supplying entry times at all, as in the original package and standard
+Cox regression. In a separate run of 200 replications spread over the six
+scenarios, we fitted both models with all entry times set to zero and again
+without entry times, and compared them (Section~\ref{sec:checks}). These fits
+are used only for this check.
+
+\begin{table}[htbp]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{cll}
+\toprule
+Scenario & Event-time family & Linear Cox specification\\
+\midrule
+1 & Weibull & Correctly specified PH\\
+2 & Covariate-dependent Gompertz shape & Non-PH; nonlinear effect\\
+3 & Exponential & Correctly specified PH\\
+4 & Exponential with nonlinear mean & Misspecified link; PH holds\\
+5 & Covariate-dependent Gamma shape & Non-PH; V-shaped effect ($|\sum x|$)\\
+6 & Lognormal & Non-PH; V-shaped effect ($|\sum x|$)\\
+\bottomrule
+\end{tabular}
+\caption{Overview of the six scenarios. PH denotes proportional hazards.
+Scenario 4 has a nonlinear log-hazard rather than a failure of proportional
+hazards. Section~\ref{sec:dgp} gives the full specification.}
+\label{tab:dgp}
+\end{table}
+
+\section{Data-generating processes}\label{sec:dgp}
+All six scenarios generate data in the same way. Only the covariate
+distribution, the event-time model, and the censoring parameters change.
+In each replication:
+\begin{enumerate}
+\item Draw a pool of $50{,}000$ source-population subjects. For each subject,
+ first draw the covariates $X_i$, then the event time $T_i$ from the
+ scenario's survival curve $S(t\mid X_i)$, given below. To do this, draw
+ $U_i\sim\mathrm{Unif}(0,1)$ and set $T_i$ to the time at which
+ $S(T_i\mid X_i)=U_i$. For example, in Scenario~1,
+ $S(t\mid X)=\exp\{-0.005\,t^2\exp(\beta^\top X)\}$, so
+ $T_i=\sqrt{-\log U_i/\{0.005\exp(\beta^\top X_i)\}}$.
+\item Draw entry times $L_i\sim\mathrm{Unif}(0,c_U)$, independently of
+ $(X_i,T_i)$.
+\item \emph{Left truncation:} keep only subjects with $L_i\leq T_i$. The
+ upper limit $c_U$ is calibrated so that about one third of the pool is
+ removed.
+\item Randomly select \SimTrainN{} of the retained subjects as the training
+ sample. Truncation removes a random number of subjects, so this gives every
+ replication the same sample size.
+\item \emph{Censoring:} draw a residual time $W_i$ and set $C_i=L_i+W_i$, so
+ that censoring always occurs after entry. Where the scenario has an
+ administrative cutoff $\tau$, $C_i=\min(L_i+W_i,\tau)$. The observed data are
+ $(L_i,\widetilde T_i,\delta_i,X_i)$ as in Chapter~2.
+\item Draw a test sample of \SimTestN{} subjects from the source population,
+ without truncation or censoring: covariates $X_i$, their true survival
+ curves $S(t\mid X_i)$, and event times $T_i\mid X_i$.
+\end{enumerate}
+Each replication draws a new training sample and a new test sample, using
+its own random seed.
+
+The scenario models are as follows. In Scenarios 1, 3, 5 and 6 the
+covariates are standard normal and correlated: the correlation between $x_j$
+and $x_k$ is $\rho^{|j-k|}$. For example, with $\rho=0.9$ it is $0.9$ between
+$x_1$ and $x_2$, $0.81$ between $x_1$ and $x_3$, and close to zero for
+covariates far apart in the list. We write $X\sim N_p(0,\Sigma_\rho)$ for this
+distribution.
+\begin{enumerate}
+\item \emph{Weibull proportional hazards.} $X\sim N_6(0,\Sigma_\rho)$ with $\rho=0.2$. Cumulative hazard
+ $\Lambda(t\mid X)=0.005\,t^2\exp(\beta^\top X)$ with
+ $\beta=(0.1,0.1,0.1,-0.1,-0.1,-0.1)$.
+\item \emph{Gompertz shape.} Five independent covariates
+ $x_1,x_2,x_3,z_1,z_2\sim\mathrm{Unif}(-1,1)$. Hazard
+ $\lambda(t\mid X,Z)=0.1\exp\{a(X)\,t+\theta_0^\top Z\}$ with
+ $\theta_0=(2,-1)$, $a(X)=0.1+f(X)^2$, and
+ $f(X)=0.2(x_1+x_2)+0.5x_1x_2+x_3^2$. Since $a(X)$ multiplies $t$, the shape
+ of the hazard over time depends on $X$.
+\item \emph{Exponential, linear.} $X\sim N_{25}(0,\Sigma_\rho)$ with $\rho=0.9$. $T\mid X$ is exponential with mean
+ $\mu(X)=\exp\bigl(0.1\sum_{j=11}^{20}x_j\bigr)$.
+\item \emph{Exponential, nonlinear.} Ten independent covariates
+ $x_j\sim\mathrm{Unif}(0,1)$. $T\mid X$ is exponential with mean
+ $\mu(X)=\sin(\pi x_1)+2|x_2-0.5|+x_3^3$.
+\item \emph{Gamma.} $X\sim N_{25}(0,\Sigma_\rho)$ with $\rho=0.75$. $T\mid X\sim\mathrm{Gamma}(\text{shape }\mu(X),\text{ scale }2)$
+ with $\mu(X)=0.5+0.3\bigl|\sum_{j=11}^{15}x_j\bigr|$.
+\item \emph{Lognormal.} $X\sim N_{25}(0,\Sigma_\rho)$ with $\rho=0.75$. $\log T\mid X\sim N(\mu(X),1)$ with
+ $\mu(X)=0.1\bigl|\sum_{j=1}^{5}x_j\bigr|+0.1\bigl|\sum_{j=21}^{25}x_j\bigr|$.
+\end{enumerate}
+Scenarios 3--6 follow Scenarios 1--4 of \citet{zhu2012rist}, with left
+truncation added.
+
+\begin{table}[htbp]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{crlcrr}
+\toprule
+Scenario & $c_U$ & Residual censoring $W$ & Cutoff $\tau$ & Truncated & Censored\\
+\midrule
+1 & 17.1 & Exponential, mean 36.1 & none & 33\% & 20\%\\
+2 & 4.07 & Exponential, mean 12.4 & 30 & 33\% & 30\%\\
+3 & 0.755 & Exponential, mean 2.98 & 4 & 33\% & 34\%\\
+4 & 1.07 & $\mathrm{Unif}(0,5.92)$ & none & 33\% & 24\%\\
+5 & 2.60 & $\mathrm{Unif}(0,15.7)$ & 10 & 33\% & 20\%\\
+6 & 2.64 & none (see caption) & 4 & 33\% & 36\%\\
+\bottomrule
+\end{tabular}
+\caption{Entry, censoring, and the resulting rates. Entry is
+$L\sim\mathrm{Unif}(0,c_U)$. ``Truncated'' is the share of the source pool
+removed by truncation; ``Censored'' is the share of the training sample that is
+censored. Both rates were measured on 20 independently drawn training samples
+per scenario (standard deviation below one percentage point). In Scenario 6
+the residual censoring term is effectively switched off, so all censoring
+is at $\tau=4$. Truncation keeps longer-lived subjects, so more of them reach
+$\tau$ and the censoring rate is above the 32\% of the source paper.}
+\label{tab:censoring}
+\end{table}
+
+\section{Run size and model settings}\label{sec:settings}
+Each replication uses \SimTrainN{} training subjects, \SimTrees{} trees per
+forest, and \SimTestN{} test subjects. Predicted survival curves are
+compared on a time grid of 100 equally spaced times per scenario, from 0 up to
+the 90th percentile of the observed times $\widetilde T$ in a pilot training
+sample. The forest settings were chosen in a pilot study, separately for the
+entry-blind, entry-aware and reference forests
+(Table~\ref{tab:hyperparameters}). For each scenario we drew three training
+samples, not used in the main run, and fitted each forest with every
+combination of node size in $\{6,15,30,50,80,120,200\}$ and $\mathrm{mtry}$ in
+$\{\lfloor\sqrt p\rfloor,\lceil p/3\rceil,\lceil p/2\rceil\}$, where $p$ is the
+number of covariates. We kept the combination with the lowest mean MAD
+(Section~\ref{sec:curve-accuracy}) on a test sample of 1,000 subjects. This
+uses the true survival curves, which is possible only in a simulation, so
+each forest runs at its best settings. The entry-blind forest chose the
+smallest node size, 6, in every scenario, while the entry-aware and reference
+forests chose larger nodes (15--120). With entry times, a small terminal node
+often has very few people at risk at early times, so its survival estimate is
+noisy; larger nodes reduce this noise.
+
+Within a replication, the entry-blind and entry-aware fits use the same
+training sample and the same random seed. For Cox, the only difference
+between them is the entry times. For the forest, the settings can also
+differ, so the difference between the two forests reflects both the entry
+times and the settings. The settings do not explain the improvement. In the
+pilot, fitting the entry-blind forest with the entry-aware settings made its
+MAD slightly worse in every scenario (by 0.002--0.015), so with identical
+settings the reduction in MAD was 1.2--3.4 percentage points larger. The
+reported gains are therefore, if anything, slightly conservative.
+
+\input{tables/hyperparameters}
+
+\section{Comparing the fits and Monte Carlo uncertainty}
+For each metric and replication $r=1,\ldots,R$, let $E_r^{0}$ and
+$E_r^{\mathrm{LT}}$ be the errors of the entry-blind and entry-aware fits on
+the same data. The tables report the mean gain
+\[
+ \overline D=\frac1R\sum_{r=1}^{R}\bigl(E_r^{0}-E_r^{\mathrm{LT}}\bigr),
+\]
+which is positive when entry-aware fitting is better, and its Monte Carlo
+standard error $\operatorname{MCSE}(\overline D)=s_D/\sqrt R$, where $s_D$ is
+the standard deviation of the $R$ differences. The MCSE measures how much
+$\overline D$ would change if the whole simulation were repeated with new
+random data; it shrinks as the number of replications grows. By the central
+limit theorem, $\overline D$ is approximately normal with standard deviation
+$\operatorname{MCSE}(\overline D)$, so
+$\overline D\pm1.96\operatorname{MCSE}(\overline D)$ is an approximate 95\%
+interval for the true mean gain. With many comparisons, a few
+intervals may exclude zero by chance, and a gain that is clearly non-zero may
+still be too small to matter in practice.
+
+The percentage reduction is
+$100(\overline E^{0}-\overline E^{\mathrm{LT}})/\overline E^{0}$, the relative
+change in mean error over replications. For concordance and AUC it is a
+relative change in $1-C$ or $1-\overline{\mathrm{AUC}}$, not a change in
+percentage points.
+
+Some tables also report the signed bias of a fit, the mean of
+$\widehat S(t_k\mid x_j)-S(t_k\mid x_j)$ over test subjects and grid times.
+Unlike MAD, it keeps the sign: a positive value means the fit predicts too
+much survival, and a value near zero means its errors go both ways equally. A
+fit can have a small bias and a large MAD, but not the other way around,
+since $|\text{bias}|\le\text{MAD}$.

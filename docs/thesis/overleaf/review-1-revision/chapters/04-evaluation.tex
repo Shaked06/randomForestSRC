@@ -1,0 +1,97 @@
+\chapter{How We Evaluate the Extension}\label{ch:evaluation}
+This chapter describes how we test our changes. These
+measures are used only for this thesis and are not part of the package; the
+scores the package provides to users are those of
+Section~\ref{sec:package-scores}.
+
+\section{Why we evaluate on an untruncated sample}\label{sec:eval-sample}
+A left-truncated sample under-represents high-risk subjects, because many of
+them died before they could enter (Section~\ref{sec:assumptions}). A score
+computed on such a sample describes the entered group, not the population that
+the entry-aware model estimates. In the simulations we therefore evaluate
+every model on a separate test sample of $m$ subjects drawn from the
+population at time zero, with their covariates $X_i$ and true event times
+$T_i$. These subjects are neither truncated nor censored, so the measures
+below need no adjustment. The entry-blind and entry-aware fits are scored on
+the same test sample.
+
+\section{Survival-curve error}\label{sec:curve-accuracy}
+In a simulation the true survival curve $S(t\mid X)$ of each test subject is
+known, so the predicted curve can be compared with it directly. For the
+$m=\SimTestN$ test subjects and the $K=100$ grid times $t_1,\ldots,t_K$, the
+mean absolute difference is
+\[
+ \operatorname{MAD}=\frac{1}{Km}\sum_{k=1}^{K}\sum_{i=1}^{m}
+ \left|\widehat S(t_k\mid X_i)-S(t_k\mid X_i)\right|.
+\]
+This is an equally weighted grid average, not a time integral weighted by
+interval length. MAD uses the true curves and needs no outcomes.
+
+\section{Concordance (C-index)}\label{sec:concordance}
+Concordance is the share of pairs in which the subject who died first had the
+higher risk score $\widehat M_i$ of Section~\ref{sec:package-cindex}. For Cox
+regression we use the same sum with the Cox cumulative hazard
+$\widehat\Lambda_0(t)\exp(\widehat\beta^\top X_i)$; this ranks subjects
+exactly as $\widehat\beta^\top X_i$ does, since all subjects share the same
+$\widehat\Lambda_0$. Every test subject has an observed event time, so every
+pair with different event times can be compared:
+\begin{equation}
+ C=
+ \frac{\sum_{i\neq j}\ind(T_i<T_j)\,\ind(\widehat M_i>\widehat M_j)}
+      {\sum_{i\neq j}\ind(T_i<T_j)}.
+\end{equation}
+Pairs with tied risk scores count as one half. We report the error $1-C$.
+
+\section{Brier score and integrated Brier score}\label{sec:brier}
+The Brier score at time $t$ is the mean squared difference between the
+predicted survival and whether the subject is still alive at $t$:
+\begin{equation}
+ \mathrm{BS}(t)=\frac1m\sum_{i=1}^{m}
+ \bigl\{\ind(T_i>t)-\widehat S(t\mid X_i)\bigr\}^2 .
+\end{equation}
+It is summarized over time by the integrated Brier score
+\begin{equation}
+ \mathrm{IBS}=\int_{t_1}^{t_K}\mathrm{BS}(t)\,dt,
+\end{equation}
+computed by the trapezoidal rule. The integral is not divided by the length
+of the time range, and that range differs between scenarios, so IBS values
+are compared only within a scenario.
+
+\section{Time-dependent AUC}\label{sec:auc}
+At time $t$, the cases are the subjects who have died by $t$ and the controls
+those still alive after $t$. AUC is the share of case--control pairs in which
+the case has the lower predicted survival:
+\begin{equation}
+ \mathrm{AUC}(t)=
+ \frac{\sum_{i:T_i\leq t}\sum_{j:T_j>t}
+       \ind\bigl(\widehat S(t\mid X_i)<\widehat S(t\mid X_j)\bigr)}
+      {\#\{i:T_i\leq t\}\cdot\#\{j:T_j>t\}}.
+\end{equation}
+Pairs with tied predictions count as one half.
+It is averaged over the grid times at which it is defined,
+\begin{equation}
+ \overline{\mathrm{AUC}}=\frac{1}{t_{\max}-t_{\min}}
+ \int_{t_{\min}}^{t_{\max}}\mathrm{AUC}(t)\,dt,
+\end{equation}
+computed by the trapezoidal rule. We report the error $1-\overline{\mathrm{AUC}}$.
+
+\section{Calibration}\label{sec:calibration}
+Concordance and AUC check only the order of the predictions; calibration
+checks the predicted probabilities themselves. At a fixed time $t^*$, the test
+subjects are split into $Q$ groups $g_1,\ldots,g_Q$ of equal size by their
+predicted survival $\widehat S(t^*\mid X_i)$. We use $Q=10$ and take $t^*$ as
+the median event time in the population, so that about half of the
+population has died by $t^*$. In each group, the mean predicted survival is
+compared with the share of subjects who survive past $t^*$,
+\[
+ \bar p_q=\frac{1}{|g_q|}\sum_{i\in g_q}\widehat S(t^*\mid X_i),\qquad
+ \hat o_q=\frac{1}{|g_q|}\sum_{i\in g_q}\ind(T_i>t^*),
+\]
+and the gaps are summarized by the calibration error
+\begin{equation}
+ \mathrm{CE}(t^*)=\sum_{q=1}^{Q}\frac{|g_q|}{m}\,\bigl|\bar p_q-\hat o_q\bigr|.
+\end{equation}
+A calibration plot shows $\hat o_q$ against $\bar p_q$; a well-calibrated
+model lies on the diagonal. Ignoring entry times mainly shifts the level of
+the predicted curves rather than the order of subjects, so this is where the
+correction is expected to matter most.

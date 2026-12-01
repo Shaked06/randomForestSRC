@@ -1,0 +1,11 @@
+2026-12-01 00:01:06 waiting for pilot
+2026-12-01 04:32:16 pilot completed; applying settings
+01_cox_random_forerst_lt blind 6/3  aware 120/2  ref 80/2 (nodesize/mtry)
+02_flexihaz_gompertz_lt blind 6/3  aware 15/3  ref 15/3 (nodesize/mtry)
+03_rist_scenario1_lt blind 6/13  aware 80/5  ref 80/5 (nodesize/mtry)
+04_rist_scenario2_lt blind 6/5  aware 80/5  ref 80/5 (nodesize/mtry)
+05_rist_scenario3_lt blind 6/13  aware 50/13  ref 30/9 (nodesize/mtry)
+06_rist_scenario4_lt blind 6/9  aware 80/9  ref 30/5 (nodesize/mtry)
+2026-12-01 04:32:16 full run started
+2026-12-01 16:17:45 full run completed; zero-entry check started
+2026-12-01 18:06:50 ALL DONE

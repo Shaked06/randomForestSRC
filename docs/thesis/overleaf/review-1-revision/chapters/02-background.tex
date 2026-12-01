@@ -1,0 +1,212 @@
+\chapter{Background and Related Work}
+\section{Notation and the left-truncation setting}
+For
+subject $i=1,\ldots,n$, let $T_i$ denote the event time, $C_i$ the
+right-censoring time, $L_i$ the left-truncation (delayed-entry) time, and
+$X_i\in\mathbb R^p$ a vector of baseline covariates. Write
+\[
+ \widetilde T_i=\min(T_i,C_i),\qquad \delta_i=\ind(T_i\leq C_i).
+\]
+The observed record is $(L_i,\widetilde T_i,\delta_i,X_i)$, and only
+subjects with $L_i\leq T_i$ (alive at entry) are observed; since censoring
+happens after entry, also $L_i\leq\widetilde T_i$.
+
+For ordinary right-censored data, the at-risk indicator is
+\[
+ Y_i(t)=\ind(\widetilde T_i\geq t).
+\]
+The package extension instead implements the delayed-entry indicator
+\begin{equation}\label{eq:risk}
+ Y_i^{\mathrm{LT}}(t)=\ind(L_i\leq t\leq\widetilde T_i).
+\end{equation}
+Only individuals who have entered can contribute to the risk set.
+
+With continuous times, an event exactly at entry has probability zero. In
+real data, times are rounded and this can happen; the package then counts the
+subject as at risk at its entry time. A prediction conditioned on being alive
+at entry is
+\[
+ \widehat S(t\mid X,\,T\geq L)=\frac{\widehat S(t\mid X)}{\widehat S(L^-\mid X)},
+ \qquad t\geq L,
+\]
+which also allows an event exactly at $L$. The Cox model we compare against is
+fitted with the \texttt{survival} package in start--stop form, which follows
+the standard counting-process convention $L_i<t$: a subject is at risk only
+after entry \citep{abgk1993}. With continuous times the two conventions give
+the same results, as in our simulations.
+
+\section{Cox regression and random survival forests}
+\subsection{Cox regression}
+Cox regression models the hazard as
+\[
+ \lambda(t\mid X)=\lambda_0(t)\exp(\beta^\top X).
+\]
+The baseline hazard $\lambda_0(t)$ is the same for everyone, and the
+covariates multiply it by a fixed factor $\exp(\beta^\top X)$. Proportional
+hazards means that the ratio of two subjects' hazards is constant over time;
+it fails, for example, when a covariate's effect fades. Our simulations
+include settings where this holds and where it does not
+(Table~\ref{tab:dgp}).
+
+Let $R(t)=\{j:L_j<t\leq\widetilde T_j\}$ be the risk set at time $t$; it
+contains only subjects who have already entered (Section~2.1). The model is
+fitted in three steps:
+\begin{enumerate}
+\item $\beta$ is estimated by maximizing the partial likelihood
+ \[
+  \mathrm{PL}(\beta)=\prod_{i:\,\delta_i=1}
+  \frac{\exp(\beta^\top X_i)}{\sum_{j\in R(\widetilde T_i)}\exp(\beta^\top X_j)}.
+ \]
+ Each factor compares the subject who failed at $\widetilde T_i$ with everyone
+ at risk at that time. $\lambda_0$ cancels, so $\beta$ is estimated without
+ specifying the baseline hazard.
+\item The baseline cumulative hazard is estimated by the Breslow estimator,
+ \[
+  \widehat\Lambda_0(t)=\sum_{t_k\leq t}
+  \frac{d_k}{\sum_{j\in R(t_k)}\exp(\widehat\beta^\top X_j)},
+ \]
+ where $t_k$ are the distinct event times and $d_k$ the number of events at
+ $t_k$.
+\item For a subject with covariates $X$, the predicted cumulative hazard and
+ survival are
+ \[
+  \widehat H(t\mid X)=\widehat\Lambda_0(t)\exp(\widehat\beta^\top X),\qquad
+  \widehat S(t\mid X)=\exp\{-\widehat H(t\mid X)\}.
+ \]
+\end{enumerate}
+Delayed entry enters only through the risk sets $R(t)$, the same way as in the
+tree-based model. In this study, Cox regression serves as a comparison model,
+both in scenarios where its assumptions hold and in scenarios where they do
+not.
+
+\subsection{Random survival forests}
+A random survival forest \citep{ishwaran2008} predicts a survival curve for
+each subject by averaging many survival trees. Unlike Cox regression, it does
+not assume proportional hazards or a linear effect of the covariates, so it
+can capture effects that change over time and interactions between
+covariates.
+
+The forest is grown in five steps:
+\begin{enumerate}
+\item For each of the $B$ trees, draw a random subsample of the subjects. The
+ package default draws 63.2\% of the subjects without replacement. This
+ matches the classic bootstrap of $n$ draws with replacement, which leaves a
+ given subject out with probability $(1-1/n)^n\to e^{-1}\approx0.37$. The
+ subjects left out of a tree, about 37\%, are its out-of-bag (OOB) subjects.
+\item Grow a survival tree on each subsample. At each node, choose
+ \texttt{mtry} candidate variables at random, and split on the variable and
+ cutpoint that maximize a survival splitting criterion.
+\item Split a node only if it contains at least $2\times\texttt{nodesize}$
+ subjects, so terminal
+ nodes have roughly \texttt{nodesize} subjects or more.
+\item In each terminal node, estimate the cumulative hazard and the survival
+ curve.
+\item Average the tree estimates over all trees (in-bag) or over the trees
+ where the subject is OOB.
+\end{enumerate}
+
+The default splitting criterion is the log-rank statistic. For a candidate
+split into daughter nodes 1 and 2, let $t_1<\cdots<t_D$ be the distinct event
+times in the parent node, $d_j$ the number of events at $t_j$, and
+$Y(t_j)=\sum_i\ind(\widetilde T_i\geq t_j)$ the number at risk; $d_{j1}$ and
+$Y_1(t_j)$ are the same counts in daughter~1. The log-rank statistic is
+\[
+ Z=\frac{\sum_{j=1}^{D}(O_j-E_j)}{\sqrt{\sum_{j=1}^{D}V_j}},
+\]
+with
+\[
+ O_j=d_{j1},\qquad
+ E_j=d_j\frac{Y_1(t_j)}{Y(t_j)},\qquad
+ V_j=\frac{Y_1(t_j)}{Y(t_j)}\left(1-\frac{Y_1(t_j)}{Y(t_j)}\right)
+     d_j\,\frac{Y(t_j)-d_j}{Y(t_j)-1}.
+\]
+The split with the largest $|Z|$ is chosen: the larger $|Z|$, the more the
+survival of the two daughters differs. The log-rank test is most powerful when
+the two daughters have proportional hazards. The package offers other
+criteria, for example one based on the Brier score, which may be preferred
+when censoring depends strongly on the covariates. Our extension supports the
+log-rank rule and random splitting (Section~\ref{sec:scope}).
+
+In a terminal node $h$ with distinct event times
+$t_{1,h}<\cdots<t_{J_h,h}$, event counts $d_{j,h}$ and numbers at risk
+$Y_{j,h}$, the cumulative hazard and survival curve are estimated by the
+Nelson--Aalen and Kaplan--Meier estimators,
+\[
+ \widehat H_h(t)=\sum_{t_{j,h}\leq t}\frac{d_{j,h}}{Y_{j,h}},\qquad
+ \widehat S_h(t)=\prod_{t_{j,h}\leq t}\left(1-\frac{d_{j,h}}{Y_{j,h}}\right).
+\]
+A subject with covariates $X$ is dropped down tree $b$ to its terminal node,
+giving $\widehat H_b(t\mid X)$ and $\widehat S_b(t\mid X)$. The forest
+averages these over trees. The in-bag and OOB ensemble estimates are
+\[
+ \bar H(t\mid X)=\frac1B\sum_{b=1}^{B}\widehat H_b(t\mid X),\qquad
+ \bar H^{\mathrm{OOB}}(t\mid X_i)=\frac{1}{|\mathcal B_i|}\sum_{b\in \mathcal B_i}\widehat H_b(t\mid X_i),
+\]
+where $\mathcal B_i$ is the set of trees for which subject $i$ is OOB, and likewise for
+$S$. In-bag estimates are used to predict for new subjects; OOB estimates are
+used to measure prediction error on the training data.
+
+Random survival forests were developed for right-censored data. Tree and
+forest methods for left-truncated, right-censored data have since been
+proposed \citep{fu2017,yao2022}, but \pkg{} does not support delayed entry.
+With left truncation, every $Y$ above must count a subject as at risk only
+after entry (Equation~\eqref{eq:risk}). Chapter~3 gives the resulting
+formulas.
+
+\section{Assumptions for the risk-set correction}\label{sec:assumptions}
+Correcting the risk sets is enough only under assumptions on how entry and
+censoring relate to the event time. Following the standard counting-process
+treatment of delayed entry \citep{abgk1993,kalbfleischprentice2002}, we
+assume:
+\begin{enumerate}
+\item \emph{Independent truncation:} $T_i\perp L_i\mid X_i$. Entry carries no
+ information on the event time beyond the covariates.
+\item \emph{Independent censoring:} $T_i\perp C_i\mid X_i,L_i$.
+\item \emph{Positivity:} $P(L_i\leq t\leq C_i\mid X_i)>0$ over the time
+ range in which survival is estimated. For every possible value of the
+ covariates, there must be a positive chance of being under observation at
+ each such time.
+\end{enumerate}
+Under these assumptions, at each time $t$ the subjects under observation die
+at the same rate as all people in the population who are still alive at $t$
+and have the same covariates. So deaths divided by the number under
+observation estimates the population hazard.
+
+The sample as a whole is still biased, because people who died before entry
+are missing. Each risk set is not: among subjects who entered by $t$, only
+those who died before $t$ are missing, and they would not be at risk at $t$
+anyway. Including subjects who enter after $t$ would be wrong, because they
+are in the sample only because they survived past $t$.
+
+Since the survival curve is built from the hazards,
+\[
+ S(t)=\prod_{t_k\leq t}\{1-h(t_k)\},
+\]
+correct hazards give a correct curve from time zero. The node estimates of
+Chapter~3 (Nelson--Aalen and Kaplan--Meier) are built this way.
+
+If entry time is related to the event time even among subjects with the same
+covariates (informative truncation), the risk sets are no longer
+representative, and correcting them does not remove the bias.
+
+In our simulations (Section~\ref{sec:dgp}), entry is drawn independently of
+the covariates and the event time, so assumption~1 holds. Censoring is drawn
+as a residual time after entry, independently of the event time given the
+covariates, so assumption~2 holds. Positivity holds for $0<t<\tau$, where
+$\tau$ is the administrative cutoff (where there is one); very early times
+are observed only for subjects who entered near zero, so estimates there rest
+on few subjects.
+
+The sample we keep differs from the population: high-risk subjects are less
+likely to survive to entry, so they are under-represented. This does not
+bias the model, because each risk set is still representative. It does leave
+fewer high-risk subjects to learn from, so predictions for them are less
+precise. It also
+affects evaluation: a score computed on the kept sample describes this
+lower-risk group, not the population. In the simulations we therefore
+evaluate the models on a separate sample drawn from the full population,
+without truncation or censoring (Section~\ref{sec:eval-sample}). This shows
+how much using entry times reduces the error.
+
+\section{Related work}
+TBD

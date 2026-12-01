@@ -1,0 +1,14 @@
+# Large or regenerable: installed package, package source copy, per-rep checkpoints, rendered output.
+library/
+pkg-src/
+checkpoints/
+html/
+render/
+# Keep the small result objects the thesis tables are built from.
+!*.rds
+!results/
+!results/**
+!source/
+!source/**
+!pilot/
+!pilot/**

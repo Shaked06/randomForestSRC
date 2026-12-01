@@ -1,0 +1,14 @@
+START 2026-11-25 12:55:25 UTC reps 100 workers 3 
+SCENARIO 01_cox_random_forerst_lt already done
+SCENARIO 02_flexihaz_gompertz_lt already done
+SCENARIO 03_rist_scenario1_lt already done
+
+SCENARIO 04_rist_scenario2_lt started 2026-11-25 14:55:25 
+running 100 reps x 4 fits on 3 cores (respawned/batch), t* = 0.8743...
+    3/100  (0.0 min elapsed, ~0.3 min left)
+    6/100  (0.0 min elapsed, ~0.3 min left)
+    9/100  (0.0 min elapsed, ~0.3 min left)
+   12/100  (0.0 min elapsed, ~0.3 min left)
+   15/100  (0.0 min elapsed, ~0.3 min left)
+   18/100  (0.1 min elapsed, ~0.3 min left)
+   21/100  (1.6 min elapsed, ~5.8 min left)
