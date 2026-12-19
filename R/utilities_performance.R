@@ -119,7 +119,8 @@ get.confusion <- function(y, class.or.prob) {
 ## standard concordance index exactly. Only supported for right-censored
 ## data; competing risks is out of scope.
 get.cindex <- function(time, censoring, predicted, weight, fast, do.trace = FALSE,
-                       entry = NULL) {
+                       entry = NULL, population = FALSE, admin.cutoff = Inf,
+                       window = NULL) {
   size <- length(time)
   if (size != length(censoring)) {
     stop("time, censoring, and predicted must have the same length")
@@ -151,6 +152,30 @@ get.cindex <- function(time, censoring, predicted, weight, fast, do.trace = FALS
     if (any(entry > time, na.rm = TRUE)) {
       stop("entry must not exceed the observed follow-up time for any subject")
     }
+  }
+  ## Population concordance (Hartman et al. 2023, Eq. 7): entry-restricted
+  ## pairs weighted by 1 / pi(T_i)^2. See cindex.lt.population().
+  if (!isTRUE(population) && !identical(population, FALSE)) {
+    stop("population must be TRUE or FALSE")
+  }
+  if (isTRUE(population)) {
+    if (is.null(entry)) {
+      stop("population = TRUE requires entry times (left-truncated data)")
+    }
+    if (!is.null(weight)) {
+      stop("population = TRUE computes its own weights; do not supply weight")
+    }
+    if (is.matrix(predicted) || is.data.frame(predicted)) {
+      if (NCOL(predicted) != 1) {
+        stop("predicted must be a vector for right-censoring")
+      }
+      predicted <- predicted[, 1]
+    }
+    if (length(predicted) != size) {
+      stop("time, censoring, and predicted must have the same length")
+    }
+    return(cindex.lt.population(as.double(time), censoring, as.double(predicted),
+                                as.double(entry), admin.cutoff, window))
   }
   ## -----------------------------
   ## Right-censoring

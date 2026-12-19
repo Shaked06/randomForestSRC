@@ -40,7 +40,8 @@ plotBrierAUC(x, subset = NULL,
   plots = c("brier", "auct"), show.plots = TRUE,
   brier.null = TRUE, ...)
 
-get.cindex(time, censoring, predicted, weight, fast, do.trace = FALSE, entry = NULL)
+get.cindex(time, censoring, predicted, weight, fast, do.trace = FALSE, entry = NULL,
+  population = FALSE, admin.cutoff = Inf, window = NULL)
 }
 \arguments{
   \item{entry}{Optional non-negative entry times for the subjects whose
@@ -54,7 +55,22 @@ get.cindex(time, censoring, predicted, weight, fast, do.trace = FALSE, entry = N
     entry times selects the entry-conditioned score among enrolled subjects.
     Confidence intervals for this LT score are not implemented.}
 
-  \item{admin.cutoff}{For the left-truncated AUC only: the administrative
+  \item{population}{For \code{get.cindex} with \code{entry}: if
+    \code{TRUE}, return the population concordance of Hartman et al.
+    (2023, Eq. 7), which weights each entry-restricted pair by
+    \eqn{1/\hat\pi(T_i)^2}{1/pi(T_i)^2}, where \eqn{\pi(t)}{pi(t)} is the
+    probability of having entered by \eqn{t} and not yet been censored at
+    \eqn{t}. The default \code{FALSE} returns the unweighted
+    entry-restricted concordance, which describes the observed subjects.}
+
+  \item{window}{For \code{get.cindex} with \code{population = TRUE}:
+    optional times \code{c(lower, upper)}; only events strictly inside
+    this window are used as the earlier member of a pair. Hartman et al.
+    use such a window to avoid very large weights at early times, where
+    \eqn{\pi}{pi} is small. The default \code{NULL} uses all events.}
+
+  \item{admin.cutoff}{For the left-truncated AUC and population
+    concordance only: the administrative
     end of follow-up, if the study has one (default \code{Inf}, none).
     Subjects still followed at this time are treated as stopped by the
     study end rather than as censoring events when estimating the
@@ -363,6 +379,18 @@ get.cindex(time, censoring, predicted, weight, fast, do.trace = FALSE, entry = N
 
     Missing times, statuses, predictions, and supplied weights are
     excluded from the applicable calculation.
+
+    With \code{entry}, a pair is comparable only if the subject with the
+    later time had entered by the earlier event time (Hartman et al.,
+    2023, Eq. 4); without weights, this score describes the subjects who
+    were observed. With \code{population =
+    TRUE}, each pair is also weighted by \eqn{1/\hat\pi(T_i)^2}{1/pi(T_i)^2},
+    using the same estimate of \eqn{\pi}{pi} as the left-truncated AUC
+    (Wang, 1991, weights for the entry distribution and the
+    Kaplan--Meier estimate of the time from entry to censoring), so the
+    score describes the whole source population (Hartman et al., 2023,
+    Eq. 7). This option requires known times and binary status; a missing
+    prediction removes that subject from the pairs only.
   }
 }
 \value{
@@ -457,6 +485,10 @@ get.cindex(time, censoring, predicted, weight, fast, do.trace = FALSE, entry = N
   Hemant Ishwaran and Udaya B. Kogalur
 }
 \references{
+  Hartman N., Kim S., He K. and Kalbfleisch J.D. (2023). Concordance
+  indices with left-truncated and right-censored data,
+  \emph{Biometrics}, 79:1624--1634.
+
   Li S. (2017). Estimating time-dependent ROC curves using data under
   prevalent sampling, \emph{Statistics in Medicine}, 36:1285--1301.
 
