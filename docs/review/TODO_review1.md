@@ -156,6 +156,32 @@ One new set of replications with all changes together, then update tables, figur
       survival.c, survivalE.c, impute.c), tests, a rerun, and an edit to thesis 2.1
       (approved section: ask first). Decide after discussing with Malka.
 
+## Aligned with Malka (2026-12-02)
+
+- [ ] C-index: Hartman et al. (2023), the WEIGHTED version C^IPW2 (Sec. 4.3, Eq. 7; whole
+      population), decided 2026-12-02. Package currently has C^LT (Eq. 4); needs adding.
+- [ ] Brier score: base it on the LTRCforests implementation (sbrier_ltrc + predictProb).
+      Steps: (1) understand what they do; (2) check whether their code is right, and if not,
+      why; (3) explain how we plan to improve it.
+- [ ] AUC: take it from Li (2017). If any part of our formula comes only from the follow-up
+      Li et al. (2025), raise it explicitly, since 2025 is not peer reviewed yet.
+- Findings (2026-12-02):
+  - Brier (read LTRCforests 0.7.0 sbrier_ltrc.R + predictProb.R; ran sbrier_ltrc on a toy
+    example, scratchpad ltrc_brier_check.R): censoring weights G(L)/G(t) from an entry-aware
+    reverse KM (prodlim reverse=TRUE with Surv(start,stop,status) matches survfit with entry;
+    checked). Predictions are conditioned on entry (1 before L, S(t)/S(L) after). Main issue:
+    BS(t) is divided by ALL n, with not-yet-entered subjects adding 0, so BS(t) = (share
+    entered by t) x (BS among entered). Toy: t=0.1, 4% entered: 0.002 vs 0.061. Early times
+    look good only because few have entered; IBS mixes in the entry pattern. Minor: G(T), G(L),
+    S(L) instead of left limits (ties); NA censoring weights filled with the minimum.
+    Our version = theirs x n/n_t (average over entered only).
+  - AUC: our formula (cases 1/K(T_i), K via Wang + residual-censoring KM, controls unweighted
+    at risk) is Li et al. (2025) IPW-2 under Scenario A1. Li 2025 says Li 2016/2017's AUC is
+    the KM-based sensitivity with the same unweighted specificity, i.e. NOT the 1/K-weighted
+    cases. So the case weighting comes from the 2025 preprint -> raise with Malka. Li 2017
+    itself not read (Wiley 403); need library access. Also ours: L_j <= t (paper: L_j < t),
+    admin cutoff is our addition, no Lai-Ying small-risk-set adjustment.
+
 ## To discuss with Malka
 - [ ] Brier/calibration "version C": now dropped with the restructure (test sample is
       the main evaluation; package scores are a correctness check). Confirm she agrees.
@@ -251,6 +277,22 @@ One new set of replications with all changes together, then update tables, figur
       same training samples), so with identical settings the MAD reduction is 1.2-3.4 pp
       LARGER (e.g. Sc1 77% -> 79%, Sc6 65% -> 69%). Reported gains are slightly conservative.
       Added two sentences to thesis 5.3.
+
+- [ ] (2026-12-02) Which group should the package scores describe? Checked Hartman et al. (2023)
+      (author manuscript, PMC9931496). The package C-index with entry is their C^LT (Sec. 3.2,
+      Eq. 4): pairs with A_j <= T_i, no weights; the paper says survival::concordance implements
+      it. It describes the people we could observe (both entered by T_i), so it depends on the
+      entry pattern; in their simulations it underestimated the population C. Their proposal
+      C^IPW2 (Eq. 7) weights each pair by 1/K(T_i)^2, K(t) = P(entered by t and not censored at
+      t), estimated with Wang (1991) weights and the residual-censoring KM, i.e. the same pi(t)
+      as our Li et al. AUC. Without weights = observed people; with entry+censoring weights =
+      whole population (censoring weights alone, like Uno, would not fix truncation).
+      Current package:
+        C-index  observed people: yes (C^LT, Hartman) | population: no, published (C^IPW2)
+        Brier    observed people: yes (ours; censoring weights as LTRCforests) | population: no, no paper
+        AUC      observed people: no, no paper         | population: yes (Li 2017 / Li et al. 2025)
+      Ask Malka: should all three target the same group, and which one? If population, adding
+      C^IPW2 is small (pi(t) already in the package); Brier would need our own formula.
 
 ## Later (decide after the above)
 
