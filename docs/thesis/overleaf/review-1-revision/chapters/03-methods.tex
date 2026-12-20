@@ -105,32 +105,43 @@ After fitting, the package can score a forest's predictions against the
 observed outcomes. For a fitted forest these scores use the OOB predictions
 of the training subjects; for \texttt{predict()} on new data they use the
 predictions of the full forest for the new subjects. Our extension does not
-change this choice. It changes which subjects and pairs are compared and how
-predictions are conditioned on entry. The original package has three tools
-for scoring survival predictions: concordance, the Brier score, and the
-time-dependent AUC. We extended each of them to accept entry times;
-Sections~\ref{sec:package-cindex}--\ref{sec:package-auc} give the details.
+change this choice. It changes which subjects and pairs are compared, how
+predictions are conditioned on entry, and, for some scores, how subjects are
+weighted. The original package has three tools for scoring survival
+predictions: concordance, the Brier score, and the time-dependent AUC. We
+extended each of them to accept entry times.
 
 These scores must be adjusted for left truncation for the same reason as the
 forest itself. The original versions treat a subject as under observation
 before they entered. A subject who entered at year 5 is then counted as
 ``alive at year 3'' and compared with those who died at year 3, although we
 know they were alive only because they survived long enough to enter. This
-makes the model look better than it is. The entry-aware concordance compares
-only pairs in which the later subject had already entered. The entry-aware
-Brier score scores only subjects who had entered, conditions each prediction
-on survival to entry, and estimates its censoring weights with entry-aware
-risk sets. These two scores describe the subjects who were observed. The AUC,
-and a second, weighted version of the concordance, use published weights
-instead, so that they describe the whole population
-(Sections~\ref{sec:package-cindex} and~\ref{sec:package-auc}).
+makes the model look better than it is.
+
+With left truncation, a score can answer two different questions. Suppose 100
+people have a disease, 30 of them very sick and 70 mildly sick, and 27 of the
+very sick die before they could enter the study. The study then sees 3 very
+sick and 70 mildly sick people, and does not know that the other 27 exist. We
+can ask how well the model does on the people who were observed, the 73 who
+survived long enough to enter, or how well it would do on the whole
+population of 100. The two answers can differ: most observed pairs are mildly
+sick against mildly sick, while in the whole population many pairs are very
+sick against mildly sick. Scores for the observed subjects only need to
+compare the right subjects and pairs
+(Section~\ref{sec:package-observed}). Scores for the whole population must
+also give extra weight to the kind of subjects who were often missed, those
+who died early (Section~\ref{sec:package-population}).
 
 The scores are needed only to evaluate a model, not to predict with it. If
 the data being scored are not left-truncated, the original scores can be used
 as before; with all entry times zero, the entry-aware versions give the same
 values, up to rounding error.
 
-\subsection{Concordance (C-index)}\label{sec:package-cindex}
+\subsection{Scores for the observed subjects}\label{sec:package-observed}
+These scores use no weights for entry. They only make sure that a subject is
+compared or scored at time $t$ only if they had entered by $t$.
+
+\subsubsection{Concordance (C-index)}\label{sec:package-cindex}
 Concordance asks whether the model ranks people correctly: does the person
 who dies first get a higher predicted risk? To rank people we need one number
 per person, but the model predicts a whole survival curve. Following
@@ -147,7 +158,7 @@ first had the higher $\widehat M$. With right-censored data, a pair is
 comparable when subject $i$ has an observed event and subject $j$ is still
 under observation at that time. With entry times, subject $j$ must also have
 entered by then \citep{hartman2023}:
-\begin{equation}
+\begin{equation}\label{eq:cindex-lt}
  C^{\mathrm{LT}}=
  \frac{\sum_{i\neq j}\delta_i\,\ind(\widetilde T_i<\widetilde T_j)\,
        \ind(L_j\leq\widetilde T_i)\,\ind(\widehat M_i>\widehat M_j)}
@@ -159,34 +170,11 @@ $\ind(L_j\leq\widetilde T_i)$ this is Harrell's concordance. Entry times are
 used only to decide which pairs can be compared; the risk score is unchanged.
 This concordance is computed with \texttt{get.cindex(..., entry = L)}, and our
 tests check that it equals that of \texttt{survival::concordance} with a
-\texttt{(start, stop, event)} response.
+\texttt{(start, stop, event)} response. After fitting, the package also
+reports it automatically, as the forest's OOB error rate
+$1-C^{\mathrm{LT}}$.
 
-$C^{\mathrm{LT}}$ describes the subjects who were observed. Subjects who die
-early are rarely observed, because most of them die before they could enter,
-so pairs at early times are under-represented. \citet{hartman2023} also give a
-weighted version (their Eq.~7) that describes the whole population: each pair
-is weighted by $w_i=1/\widehat\pi(\widetilde T_i)^2$, where $\pi(t)$ is the
-probability of having entered by $t$ and not yet been censored at $t$,
-estimated as for the AUC (Section~\ref{sec:package-auc}):
-\begin{equation}
- C^{\mathrm{IPW}}=
- \frac{\sum_{i\neq j}w_i\,\delta_i\,\ind(\widetilde T_i<\widetilde T_j)\,
-       \ind(L_j\leq\widetilde T_i)\,\ind(\widehat M_i>\widehat M_j)}
-      {\sum_{i\neq j}w_i\,\delta_i\,\ind(\widetilde T_i<\widetilde T_j)\,
-       \ind(L_j\leq\widetilde T_i)}.
-\end{equation}
-At early times $\widehat\pi$ is small and the weights become very large, so
-\citet{hartman2023} use only events inside a time window. We use the events
-between the 10th and 90th percentiles of the observed event times, the same
-window as for the AUC. This concordance is computed with
-\texttt{get.cindex(..., entry = L, population = TRUE, window = ...)}; without
-a window, with all entry times zero and no censoring, every weight is one and
-it equals Harrell's concordance.
-
-After fitting, the package also reports concordance automatically, as the
-forest's OOB error rate $1-C^{\mathrm{LT}}$.
-
-\subsection{Brier score}\label{sec:package-brier}
+\subsubsection{Brier score}\label{sec:package-brier}
 The Brier score at time $t$ compares each subject's predicted survival with
 their actual status at $t$. It is the squared difference between the
 prediction and 1 if the subject is alive, or 0 if they have died. It is
@@ -244,21 +232,66 @@ $n_t=|\mathcal E_t|$,
 The first term scores subjects who died by $t$, the second those still alive
 after $t$; subjects censored by $t$ contribute zero but stay in $n_t$. The
 weights assume that censoring is unrelated to the event time and that its
-rate does not depend on covariates or entry. Censoring weights conditioned on
-entry in this way are also used in the \texttt{LTRCforests} package
-\citep{ltrcforests}. Conditioning the prediction on entry and scoring only
-entered subjects are our additions; we know of no published estimator of this
-exact form.
+rate does not depend on covariates or entry.
 
-\subsection{Time-dependent AUC}\label{sec:package-auc}
+The \texttt{LTRCforests} package \citep{ltrcforests} already conditions the
+prediction on entry and counts the censoring weights from entry in the same
+way. It differs in one point: it divides by all $n$ subjects, including those
+who have not entered by $t$, who add zero error. Its score is then $n_t/n$
+times ours, so at early times, when few subjects have entered, any model looks
+almost perfect. We divide by $n_t$, the number who had entered by $t$, and
+use the values just before $\widetilde T_i$ and $L_i$ when times are tied.
+We know of no published paper that gives this estimator.
+
+\subsection{Scores for the whole population}\label{sec:package-population}
+Subjects who die early are rarely observed, because most of them die before
+they could enter. To describe the whole population, each observed subject
+who died at time $t$ is weighted by $1/\pi(t)$, where $\pi(t)$ is the
+probability that a subject from the population has entered by $t$ and is not
+yet censored at $t$. For example, if $\pi(t)=0.1$, only one in ten subjects
+who die at $t$ is seen, so each one seen counts for ten. The probability is
+estimated as
+$\widehat\pi(t)=\sum_{i:L_i\leq t}v_i\,\widehat G_W(t-L_i)\big/\sum_i v_i$,
+where $v_i=1/\widehat S_{\mathrm{KM}}(L_i^-)$ are the weights of
+\citet{wang1991} that recover the population's entry distribution
+($\widehat S_{\mathrm{KM}}$ is the entry-aware Kaplan--Meier of all
+subjects), and $\widehat G_W$ is the Kaplan--Meier of the time from entry to
+censoring. If the study has a fixed end date, subjects still followed at that
+date are treated as stopped by the study end, not as censored (argument
+\texttt{admin.cutoff}). With all entry times zero, $\widehat\pi$ reduces to
+the usual probability of not yet being censored.
+
+\subsubsection{Concordance (C-index)}\label{sec:package-cindex-ipw}
+\citet{hartman2023} give a weighted version of $C^{\mathrm{LT}}$ (their
+Eq.~7) that describes the whole population. It uses the same pairs as
+Eq.~\eqref{eq:cindex-lt} and weights each pair by
+$w_i=1/\widehat\pi(\widetilde T_i)^2$, where $\widetilde T_i$ is the time of
+the earlier death:
+\begin{equation}
+ C^{\mathrm{IPW}}=
+ \frac{\sum_{i\neq j}w_i\,\delta_i\,\ind(\widetilde T_i<\widetilde T_j)\,
+       \ind(L_j\leq\widetilde T_i)\,\ind(\widehat M_i>\widehat M_j)}
+      {\sum_{i\neq j}w_i\,\delta_i\,\ind(\widetilde T_i<\widetilde T_j)\,
+       \ind(L_j\leq\widetilde T_i)}.
+\end{equation}
+It is computed with
+\texttt{get.cindex(..., entry = L, population = TRUE, window = ...)}. Without
+a window, with all entry times zero and no censoring, every weight is one and
+it equals Harrell's concordance.
+
+\subsubsection{Brier score}
+We know of no peer-reviewed estimator of the Brier score for the whole
+population under left truncation. We therefore report the Brier score only
+for the observed subjects (Section~\ref{sec:package-brier}).
+
+\subsubsection{Time-dependent AUC}\label{sec:package-auc}
 The AUC at time $t$ asks whether subjects who died by $t$ received a lower
 predicted survival at $t$ than subjects still alive after $t$. It is the
 cumulative/dynamic AUC of \citet{heagerty2000}. Without entry times the
 package estimates it with the censoring weights of \citet{uno2007} and
 \citet{hungchiang2010}. With entry times,
 \texttt{get.auc.survival(o, entry.time = L)} uses the estimator of
-\citet{li2017roc} and \citet{li2025roc}, which targets the AUC in the whole
-population, not only among the entered subjects. The prediction compared is
+\citet{li2017roc} and \citet{li2025roc}. The prediction compared is
 the survival from time zero, $\widehat S(t\mid x_i)$. The cases are the
 subjects who died by $t$,
 $\mathcal D_t=\{i:\delta_i=1,\ \widetilde T_i\leq t\}$, and the controls are
@@ -271,26 +304,16 @@ $t$, $\mathcal A_t=\{j:L_j\leq t<\widetilde T_j\}$:
       {\Bigl(\sum_{i\in\mathcal D_t}w_i\Bigr)\,|\mathcal A_t|},
  \qquad w_i=1/\widehat\pi(\widetilde T_i).
 \end{equation}
-Here $\pi(t)$ is the probability that a subject from the population has
-entered by $t$ and is not yet censored at $t$. A subject who dies early is
-seen only if they entered before dying, so early cases are under-represented
-in the sample; the weight $1/\widehat\pi$ makes each observed case count for
-those like them who were missed. Controls need no weight: every subject alive
-at $t$ has the same chance $\pi(t)$ of being in the control set, so a common
-weight would cancel. The probability is estimated as
-$\widehat\pi(t)=\sum_{i:L_i\leq t}v_i\,\widehat G_W(t-L_i)\big/\sum_i v_i$,
-where $v_i=1/\widehat S_{\mathrm{KM}}(L_i^-)$ are the weights of
-\citet{wang1991} that recover the population's entry distribution
-($\widehat S_{\mathrm{KM}}$ is the entry-aware Kaplan--Meier of all
-subjects), and $\widehat G_W$ is the Kaplan--Meier of the time from entry to
-censoring. If the study has a fixed end date, subjects still followed at that
-date are treated as stopped by the study end, not as censored (argument
-\texttt{admin.cutoff}). Pairs with tied predictions count as one half. With
-all entry times zero, $\widehat\pi$ reduces to the usual censoring weights and
-the score equals that of the original package.
+Each case is weighted by $1/\widehat\pi$, as above. Controls need no weight:
+every subject alive at $t$ has the same chance $\pi(t)$ of being in the
+control set, so a common weight would cancel. Pairs with tied predictions
+count as one half. With all entry times zero, the score equals that of the
+original package.
 
-The scores therefore form two groups. The unweighted concordance
-$C^{\mathrm{LT}}$ and the Brier score describe the subjects who were observed,
-those who survived long enough to enter the study. The weighted concordance
-$C^{\mathrm{IPW}}$ and the AUC, through their weights, describe the whole
-population.
+\subsubsection{Time window}
+At early times $\widehat\pi$ is small and the weights become very large, so
+a few subjects can decide the score. \citet{hartman2023} therefore use only
+events inside a time window. We use the times between the 10th and 90th
+percentiles of the observed event times for both weighted scores: the
+concordance uses only events inside this window, and the AUC is averaged
+over the times inside it.
