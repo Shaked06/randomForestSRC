@@ -421,6 +421,12 @@ rfsrc <- function(formula, data, ntree = 500,
     cause <- cause.wt <- NULL
   }
   ## set the Uno-weights for survival
+  ## With positive entry times the Uno weights are not adjusted for left
+  ## truncation (their censoring KM counts subjects from time zero), while the
+  ## unweighted entry-aware concordance is exact. Turn the weights off.
+  if (use.uno && any(entry.time > 0)) {
+    use.uno <- FALSE
+  }
   uno.weights <- NULL
   if (use.uno && (family == "surv" || family == "surv-CR")) {
     uno.weights <- get.uno.weights.train(event.info$time, event.info$cens)

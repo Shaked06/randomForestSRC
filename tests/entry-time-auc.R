@@ -1,4 +1,6 @@
-## Entry-restricted C/D AUC: no source-entry-CDF weights are required.
+## Left-truncated time-dependent AUC (Li, 2017; Li et al., 2025):
+## cases weighted 1/pi(T_i), controls entered and still followed, marker
+## 1 - S(t|x) from time zero.
 library(randomForestSRC)
 options(rf.cores = 1)
 
@@ -13,165 +15,98 @@ auc.object <- function(time, status, S, grid, x = seq_along(time)) {
   o
 }
 same <- function(x, y) isTRUE(all.equal(unname(x), unname(y), tolerance = 1e-12))
-
-## Exact retained sample from independent source T uniform on {1,2,3}
-## and L uniform on {0,1.5}. At t=2 there are three cases and two controls.
-## Conditional markers are 2/3 for early and 1/2 for late entrants.
-## Pairwise credit is 3.5/6 = 7/12. Legacy entry weights give 27/44.
-time <- c(1, 2, 3, 2, 3)
-entry <- c(0, 0, 0, 1.5, 1.5)
-S <- matrix(rep(c(2/3, 1/3, 0), each = 5), 5)
-o <- auc.object(time, rep(1, 5), S, 1:3)
-a <- get.auc.survival(o, entry.time = entry)
-stopifnot(same(a$auc$auc[2], 7/12), is.null(a$GL))
-
-## Independent quadratic reference for the sorted weighted-pair algorithm.
-## At each time, use explicit entered cases/controls and half credit for ties.
-pair.reference <- function(marker, case, control, w.case, w.control) {
-  if (!any(case) || !any(control)) return(NA_real_)
-  credit <- outer(marker[case], marker[control], function(x, y) (x > y) + .5*(x == y))
-  weights <- outer(w.case[case], w.control[control])
-  sum(credit * weights) / sum(weights)
+expect.error <- function(expr, pattern) {
+  msg <- tryCatch({ expr; NULL }, error = conditionMessage)
+  stopifnot(!is.null(msg), grepl(pattern, msg))
 }
-reference <- function(time, status, entry, S, grid, G.entry, G.event, G.grid) {
-  conditional <- vapply(seq_along(time), function(i) {
-    before <- which(grid < entry[i])
-    divisor <- if (length(before)) S[i, max(before)] else 1
-    S[i, ] / divisor
-  }, numeric(length(grid)))
-  vapply(seq_along(grid), function(k) {
-    marker <- 1 - conditional[k, ]
-    eligible <- entry <= grid[k] & is.finite(marker)
-    case <- eligible & time <= grid[k] & status == 1
-    control <- eligible & time > grid[k]
-    pair.reference(marker, case, control, G.entry/G.event, G.entry/G.grid[k, ])
-  }, numeric(1))
-}
-expected <- reference(time, rep(1, 5), entry, S, 1:3,
-                      rep(1, 5), rep(1, 5), matrix(1, 3, 5))
-stopifnot(same(a$auc$auc, expected))
-permuted <- get.auc.survival(o, subset = 5:1, entry.time = entry)
-stopifnot(same(a$auc, permuted$auc))
 
-## Censoring at 2 has delayed-entry risk size 3. Early subjects need
-## weight 3/2 at t=4, late entrants need weight one. The two case
-## markers are .8,.4 and the two control markers .6,.2.
-time <- c(2, 4, 6, 4, 6)
-status <- c(0, 1, 1, 1, 1)
-entry <- c(0, 0, 0, 3, 3)
-grid <- c(1, 2, 3, 4, 6)
-S <- matrix(rep(c(.5, .2, .4, .6, .8), length(grid)), 5)
-S[4:5, 1:2] <- 1
-o <- auc.object(time, status, S, grid)
-a <- get.auc.survival(o, entry.time = entry)
-g <- 2/3
-G.grid <- matrix(rep(c(1, rep(g, 4)), 5), 5)
-expected <- reference(time, status, entry, S, grid,
-                      c(1, 1, 1, g, g), c(1, g, g, g, g), G.grid)
-w <- 1/g
-stopifnot(same(a$auc$auc, expected),
-          same(a$auc$auc[4], (w*w + w + 1)/(w + 1)^2),
-          same(a$cens.dist, c(1, rep(g, 4))))
-
-## Event weights use G(U^-), including when a failure ties censoring.
-## One early case outranks the control; the later case does not.
-time <- c(2, 2, 3, 4)
-status <- c(0, 1, 1, 1)
-entry <- rep(0, 4)
-S <- matrix(rep(c(.5, .2, .8, .5), 4), 4)
+## 1. Worked by hand. Events at 2, 3, 4; entries 0, 1, 2.5; no censoring.
+## Delayed-entry KM: at 2 the risk set is {1, 2} -> 1/2; at 3 it is {2, 3}
+## -> 1/4. Subject 3 entered at 2.5, where KM(2.5-) = 1/2, so its weight in
+## the entry distribution is 2 and the others have weight 1. With no
+## censoring, pi(t) is the weighted share entered by t:
+## pi(2) = 2/4 = 1/2 and pi(3) = 1. At t = 3 the cases are subjects 1
+## (weight 1/pi(2) = 2) and 2 (weight 1); the control is subject 3.
+## Markers 1 - S(3): .8, .5, .6. Subject 1 outranks the control, subject
+## 2 does not: AUC(3) = 2 / (2 + 1) = 2/3 (unweighted it would be 1/2).
+time <- c(2, 3, 4); status <- c(1, 1, 1); entry <- c(0, 1, 2.5)
+S <- rbind(c(.9, .5, .2, .1), c(.9, .7, .5, .3), c(.9, .6, .4, .2))
 o <- auc.object(time, status, S, 1:4)
 a <- get.auc.survival(o, entry.time = entry)
-stopifnot(same(a$auc$auc[3], 2/5))
+stopifnot(same(a$auc$auc[3], 2/3), same(a$pi.event$pi, c(1/2, 1, 1)))
 
-## Inclusive entry/event ties retain the earliest case, rather than losing
-## it to an infinite entry-CDF weight. All tied markers yield AUC = 1/2.
-o <- auc.object(1:4, rep(1, 4), matrix(.5, 4, 4), 1:4)
-a <- get.auc.survival(o, entry.time = rep(1, 4))
-stopifnot(same(a$auc$auc[1:3], rep(.5, 3)), is.na(a$auc$auc[4]))
-
-## No entrants, cases, or controls gives NA. A single case/control pair
-## on a one-point grid retains dimensions and receives half credit for ties.
-o <- auc.object(c(2, 3), c(1, 1), matrix(.5, 2, 1), 2)
-a <- get.auc.survival(o, entry.time = c(2, 2))
-stopifnot(same(a$auc$auc, .5), is.na(a$iauc))
-o <- auc.object(c(2, 3), c(1, 1), matrix(.5, 2, 3), c(0, 1, 2))
-a <- get.auc.survival(o, entry.time = c(.5, 1.5))
-stopifnot(all(is.na(a$auc$auc[1:2])), same(a$auc$auc[3], .5))
-
-## A subject who has not entered cannot serve as a control.
-o <- auc.object(c(1, 3, 4), rep(1, 3), rbind(c(.5, .5), c(.5, .5), c(.9, .9)), c(1, 2))
-a <- get.auc.survival(o, entry.time = c(0, 0, 3))
-stopifnot(same(a$auc$auc, c(.5, .5)))
-
-## Ordinary NULL entry and explicit zero entry agree without censoring.
-## Missing OOB predictions are excluded from pair comparisons.
+## 2. No truncation and no censoring: every weight is one, so the score is
+## the plain share of correctly ordered (case, control) pairs, and it
+## equals the package's ordinary AUC. Missing predictions are skipped.
 o <- auc.object(1:4, rep(1, 4), rbind(c(.4,.3,.2), c(.6,.5,.3),
                                     c(.8,.6,.4), c(NA,NA,NA)), 1:3)
 a <- get.auc.survival(o, entry.time = rep(0, 4))
 stopifnot(same(a$auc, get.auc.survival(o)$auc))
 
-## Independent product-limit estimates and explicit pair matrices on
-## small random fixtures check weighted sorting, ties, and off-grid times.
+## A subject who has not entered by t cannot be a control.
+o <- auc.object(c(1, 3, 4), rep(1, 3), rbind(c(.5, .5), c(.5, .5), c(.9, .9)), c(1, 2))
+a <- get.auc.survival(o, entry.time = c(0, 0, 3))
+stopifnot(same(a$auc$auc, c(.5, .5)))
+
+## 3. Independent reference built on survival::survfit, explicit pair
+## matrices, ties, censoring and an administrative cutoff.
+reference <- function(time, status, entry, S, grid, cutoff = Inf) {
+  km.left <- function(fit, t) vapply(t, function(tt) {
+    i <- which(fit$time < tt); if (length(i)) fit$surv[max(i)] else 1 }, numeric(1))
+  fL <- survival::survfit(survival::Surv(entry, time, status) ~ 1)
+  w <- 1 / km.left(fL, entry)
+  wev <- as.integer(status == 0 & time < cutoff - 1e-8)
+  fW <- survival::survfit(survival::Surv(time - entry, wev) ~ 1)
+  pi <- function(t) sum(w[entry <= t] * km.left(fW, t - entry[entry <= t])) / sum(w)
+  vapply(seq_along(grid), function(k) {
+    marker <- 1 - S[, k]
+    case <- which(status == 1 & time <= grid[k] & is.finite(marker))
+    control <- which(entry <= grid[k] & time > grid[k] & is.finite(marker))
+    if (!length(case) || !length(control)) return(NA_real_)
+    wc <- 1 / vapply(time[case], pi, numeric(1))
+    credit <- outer(marker[case], marker[control], function(x, y) (x > y) + .5 * (x == y))
+    sum(wc * credit) / (sum(wc) * length(control))
+  }, numeric(1))
+}
 set.seed(72)
 for (iteration in 1:8) {
-  n <- 12L
-  time <- runif(n, .6, 6)
-  status <- rep(c(0, 1, 1), length.out = n)
-  entry <- runif(n, 0, time - .1)
+  n <- 40L
+  time <- round(runif(n, .6, 6), 1)
+  status <- rbinom(n, 1, .7)
+  entry <- runif(n, 0, pmin(time, 5) - .05)
   grid <- seq(.5, 6, .5)
-  rate <- sample(c(.1, .2, .3), n, replace = TRUE)
-  S <- exp(-outer(rate, grid))
+  S <- exp(-outer(sample(c(.1, .2, .3), n, replace = TRUE), grid))
+  cutoff <- if (iteration %% 2) Inf else 5
+  if (is.finite(cutoff)) { status[time > cutoff] <- 0; time <- pmin(time, cutoff) }
   o <- auc.object(time, status, S, grid)
-  a <- get.auc.survival(o, entry.time = entry)
-  sf <- survival::survfit(survival::Surv(entry, time, 1 - status) ~ 1)
-  G <- function(query, left = FALSE) vapply(query, function(tt) {
-    indices <- which(if (left) sf$time < tt else sf$time <= tt)
-    if (!length(indices)) 1 else sf$surv[max(indices)]
-  }, numeric(1))
-  expected <- reference(time, status, entry, S, grid,
-                        G(entry, TRUE), G(time, TRUE),
-                        matrix(rep(G(grid), n), length(grid)))
-  stopifnot(same(a$auc$auc, expected))
+  a <- get.auc.survival(o, entry.time = entry, admin.cutoff = cutoff)
+  stopifnot(same(a$auc$auc, reference(time, status, entry, S, grid, cutoff)))
 }
 
-## Exercise the public scorer on an actual delayed-entry grow object,
-## checking its OOB curves against the independent pairwise reference.
+## The administrative cutoff matters: treating cutoff stops as censoring
+## events changes pi and therefore the score.
+a.inf <- get.auc.survival(o, entry.time = entry)
+stopifnot(!same(a$auc$auc, a.inf$auc$auc))
+
+## 4. A real delayed-entry forest, scored with its OOB curves; the order of
+## the subset does not matter.
 set.seed(29)
 n <- 80L
 time <- runif(n, 1, 10)
 status <- rep(c(0, 1, 1, 1), length.out = n)
-entry <- runif(n, 0, pmin(2, .8*time))
+entry <- runif(n, 0, pmin(2, .8 * time))
 data <- data.frame(time = time, status = status, x = rnorm(n))
 fit <- rfsrc(Surv(time, status) ~ x, data, entry.time = entry,
-              ntree = 30, ntime = 8, perf.type = "none")
+             ntree = 30, ntime = 8, perf.type = "none")
 a <- get.auc.survival(fit, entry.time = entry)
-sf <- survival::survfit(survival::Surv(entry, time, 1 - status) ~ 1)
-G <- function(query, left = FALSE) vapply(query, function(tt) {
-  indices <- which(if (left) sf$time < tt else sf$time <= tt)
-  if (!length(indices)) 1 else sf$surv[max(indices)]
-}, numeric(1))
-grid <- fit$time.interest
-expected <- reference(time, status, entry, fit$survival.oob, grid,
-                      G(entry, TRUE), G(time, TRUE),
-                      matrix(rep(G(grid), n), length(grid)))
-stopifnot(any(is.finite(a$auc$auc)), same(a$auc$auc, expected))
+stopifnot(any(is.finite(a$auc$auc)),
+          same(a$auc$auc, reference(time, status, entry, fit$survival.oob, fit$time.interest)))
+canonical <- get.auct.survival(fit, entry.time = entry)
+stopifnot(same(canonical$auct.score$auct, a$auc$auc))
+permuted <- get.auc.survival(fit, subset = n:1, entry.time = entry)
+stopifnot(same(permuted$auc, a$auc))
 
-## Forest censoring shares entry-conditioned probabilities with Brier,
-## using the same RNG seed. Missing predictors preserve observation rows.
-set.seed(31)
-n <- 120L
-time <- runif(n, 2, 10)
-status <- rep(c(1, 1, 0), length.out = n)
-entry <- runif(n, .1, .8*time)
-x <- seq_len(n)
-x[c(3, 17)] <- NA
-grid <- c(1, 2, 3, 4, 5)
-o <- auc.object(time, status, matrix(.7, n, length(grid)), grid, x)
-set.seed(13)
-a <- get.auc.survival(o, entry.time = entry, cens.model = "rfsrc")
-set.seed(13)
-b <- get.brier.survival(o, entry.time = entry, cens.model = "rfsrc")
-stopifnot(identical(dim(a$surv.ensb), c(length(grid), n)),
-          same(a$cens.dist, b$cens.dist),
-          same(a$censoring.at.entry, b$censoring.at.entry),
-          all(a$auc$auc >= 0 & a$auc$auc <= 1, na.rm = TRUE))
+## 5. Input checks.
+expect.error(get.auc.survival(fit, entry.time = entry, admin.cutoff = 0), "admin.cutoff")
+expect.error(get.auc.survival(fit, entry.time = -entry), "non-negative")
+expect.error(get.auct.survival(fit, entry.time = entry, conf.int = TRUE), "not implemented")

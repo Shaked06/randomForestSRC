@@ -183,6 +183,9 @@ sim <- list(
     Xt
   },
 
+  draw_test_time = function(Xtest, setup)
+    sample_event_times(Xtest[, 1:3, drop = FALSE], Xtest[, 4:5, drop = FALSE], setup$theta0),
+
   truth = function(Xtest, tgrid, setup) {
     true_survival_matrix(Xtest, tgrid, setup$theta0)
   }

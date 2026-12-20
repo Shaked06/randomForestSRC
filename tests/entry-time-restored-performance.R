@@ -62,7 +62,13 @@ for (uno in c(FALSE, TRUE)) {
                 entry.time = rep(0, n), use.uno = uno, seed = -22)
   early <- rfsrc(Surv(time, status) ~ ., d, ntree = 40,
                  entry.time = rep(.1, n), use.uno = uno, seed = -22)
-  stopifnot(same(last.error(predict(ordinary)), last.error(ordinary)),
+  ## Positive entry turns Uno weights off, so early entry matches the
+  ## unweighted ordinary fit.
+  unweighted <- rfsrc(Surv(time, status) ~ ., d, ntree = 40,
+                      use.uno = FALSE, seed = -22)
+  stopifnot(is.null(early$forest$uno.weights),
+            same(last.error(predict(ordinary)), last.error(ordinary)),
             same(last.error(predict(zero)), last.error(ordinary)),
-            same(last.error(predict(early)), last.error(ordinary)))
+            same(last.error(predict(early)), last.error(unweighted)),
+            same(last.error(predict(early, use.uno = TRUE)), last.error(unweighted)))
 }

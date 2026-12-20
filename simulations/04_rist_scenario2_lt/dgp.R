@@ -183,5 +183,7 @@ sim <- list(
 
   draw_test = function(setup, m) sample_X(m),
 
+  draw_test_time = function(Xtest, setup) sample_event_times(Xtest),
+
   truth = function(Xtest, tgrid, setup) true_survival_matrix(Xtest, tgrid)
 )

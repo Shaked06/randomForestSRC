@@ -179,7 +179,9 @@ rfsrc.cart(formula, data, ntree = 1, mtry = ncol(data),
 
   \item{use.uno}{Logical.  If \code{TRUE} (default for survival), concordance-based performance is computed using inverse-probability-of-censoring weights as
   proposed by Uno et al. (2011). This affects all survival performance values derived from the C-index, including error rates (C-error) and variable
-  importance (VIMP). Set \code{use.uno = FALSE} to use the unweighted Harrell concordance. Applies only to survival families.}
+  importance (VIMP). Set \code{use.uno = FALSE} to use the unweighted Harrell concordance. Applies only to survival families.
+  With positive \code{entry.time}, Uno weights are not used: their censoring estimate does not account for delayed entry, so
+  the unweighted entry-aware concordance is reported instead.}
 
   \item{save.memory}{Reduce memory usage by avoiding storage of prediction quantities. Recommended for large survival or competing risk forests.}
 

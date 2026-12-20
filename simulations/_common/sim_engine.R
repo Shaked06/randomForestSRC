@@ -13,6 +13,9 @@
 ##    sim$draw_test(setup, m)        -> numeric matrix of covariates drawn
 ##                                      from the POPULATION distribution
 ##                                      (not the retained one)
+##    sim$draw_test_time(Xtest, setup) -> true event times T for those
+##                                      covariates (no truncation, no
+##                                      censoring), for version-B scores
 ##    sim$truth(Xtest, tgrid, setup) -> m x M matrix of true S(t|x), or
 ##                                      NULL when no analytic truth exists
 ##
@@ -91,8 +94,13 @@ step_to_grid <- function(surv_mat, time_interest, tgrid) {
 ## A test subject is dropped down the trees on covariates alone, so
 ## prediction needs no entry times and this serves both forest arms.
 rsf_survival_matrix <- function(fit, Xtest_df, tgrid) {
+  rsf_predict(fit, Xtest_df, tgrid)$S
+}
+
+## Survival on the grid plus the package's ensemble mortality.
+rsf_predict <- function(fit, Xtest_df, tgrid) {
   pr <- predict(fit, newdata = Xtest_df)
-  step_to_grid(pr$survival, pr$time.interest, tgrid)
+  list(S = step_to_grid(pr$survival, pr$time.interest, tgrid), M = pr$predicted)
 }
 
 
@@ -116,58 +124,80 @@ score_arm <- function(Shat, ctx, scorer) {
 
 
 ## ---------------------------------------------------------------------
-##  2b. C-index (rank-based, scored on the training sample's real outcomes)
+##  2b. Risk score
 ## ---------------------------------------------------------------------
-##  MAD-vs-truth (above) checks whether the predicted *curve* matches the
-##  true S(t|x); this checks whether the predicted *ranking* of subjects
-##  matches who actually failed first, using each replication's own real
-##  (time, status, entry) -- not the population test set, which has no
-##  simulated outcomes at all, only covariates and a known truth curve.
-##
-##  Each arm's own held-out-style fit is reused, at no extra fitting cost:
-##  RSF's built-in OOB survival curve, Cox's in-sample curve (Cox has no
-##  OOB equivalent). Both get mapped to a single risk score per subject --
-##  sum(1 - S_hat) over the shared grid, i.e. higher = worse predicted
-##  survival = higher risk -- so one code path scores every arm.
-##
-##  Every arm is scored against the SAME real entry vector regardless of
-##  whether that arm's own fit used it. That isolates one thing: does
-##  giving the model entry.time at FIT time produce a better risk ranking,
-##  when the EVALUATION is always done correctly (truncation-aware)? An
-##  arm scored against entry=0 would just reproduce the old biased
-##  evaluation this feature exists to replace.
-##
-##  get.cindex() returns an error rate (1 - C), matching MAD's own
-##  lower-is-better convention -- so both scorers can sit in one table
-##  without a sign flip.
+##  Concordance ranks subjects by the package's ensemble mortality: the sum
+##  of the cumulative hazard over the time grid (Ishwaran et al. 2008, and
+##  what rfsrc itself reports as `predicted` / `predicted.oob`). For Cox the
+##  same construction is used; it orders subjects exactly as the linear
+##  predictor does. Earlier runs used sum(1 - S) instead; that score is
+##  still computed for version A as `cindex_A_surv`, for comparison only.
 
-risk_score <- function(Shat) rowSums(1 - Shat)
+cox_mortality <- function(fit, X, tgrid) {
+  bh <- survival::basehaz(fit, centered = FALSE)
+  H0 <- c(0, bh$hazard)[findInterval(tgrid, bh$time) + 1L]
+  b  <- coef(fit)
+  lp <- as.vector(X[, names(b), drop = FALSE] %*% b)
+  exp(lp) * sum(H0)
+}
 
-cindex_arm <- function(Shat_own, time, status, entry) {
-  get.cindex(time, status, risk_score(Shat_own), entry = entry)
+surv_risk_score <- function(Shat) rowSums(1 - Shat)
+
+
+## ---------------------------------------------------------------------
+##  2c. Small survival helpers
+## ---------------------------------------------------------------------
+
+## Delayed-entry Kaplan--Meier. Risk set at t: #(entry <= t <= time).
+km_lt <- function(entry, time, event) {
+  et <- sort(unique(time[event == 1]))
+  if (!length(et)) return(list(time = numeric(0), surv = numeric(0)))
+  Y <- findInterval(et, sort(entry)) - findInterval(et, sort(time), left.open = TRUE)
+  d <- tabulate(match(time[event == 1], et), length(et))
+  list(time = et, surv = cumprod(ifelse(Y > 0, 1 - d / Y, 1)))
+}
+
+## Step function value at t; left = TRUE gives the left limit S(t-).
+km_at <- function(km, t, left = FALSE) {
+  c(1, km$surv)[findInterval(t, km$time, left.open = left) + 1L]
+}
+
+trapz_mean <- function(x, y) {
+  ok <- is.finite(y)
+  if (sum(ok) < 2 || diff(range(x[ok])) <= 0) return(NA_real_)
+  x <- x[ok]; y <- y[ok]
+  sum(diff(x) * (head(y, -1) + tail(y, -1)) / 2) / diff(range(x))
+}
+
+trapz_int <- function(x, y) {
+  if (anyNA(y)) return(NA_real_)
+  sum(diff(x) * (head(y, -1) + tail(y, -1)) / 2)
+}
+
+## Weighted Mann--Whitney: share of (case, control) weight in which the
+## case has the LOWER predicted survival, half credit for ties.
+weighted_mw <- function(s_case, w_case, s_ctrl, w_ctrl = rep(1, length(s_ctrl))) {
+  if (!length(s_case) || !length(s_ctrl)) return(NA_real_)
+  o  <- order(s_ctrl); sc <- s_ctrl[o]
+  cw <- c(0, cumsum(w_ctrl[o])); tot <- cw[length(cw)]
+  le <- cw[1L + findInterval(s_case, sc)]                    # controls <= case
+  lt <- cw[1L + findInterval(s_case, sc, left.open = TRUE)]  # controls <  case
+  sum(w_case * ((tot - le) + 0.5 * (le - lt))) / (sum(w_case) * tot)
 }
 
 
 ## ---------------------------------------------------------------------
-##  2c. Curve-based scorers on the training sample's real outcomes
-##      (Brier/CRPS and time-dependent AUC -- same data as the C-index
-##      scorer above)
+##  2d. Version A: entered cohort (training sample, delayed-entry rules)
 ## ---------------------------------------------------------------------
-##  get.brier.survival() and get.auc.survival() only accept genuine rfsrc
-##  objects (they check the class directly), so neither can take a Cox
-##  fit's predictions the way get.cindex() takes any vector. Wrapping each
-##  arm's own-data survival matrix in a minimal object carrying just the
-##  fields those functions actually read works for both families uniformly
-##  -- this is exactly the technique used to hand-verify
-##  get.brier.survival() itself, so it's already proven correct, not a new
-##  risk. Both scorers read the same fields, so one shim serves both.
+##  Each arm's own-data curve: RSF OOB, Cox in-sample. Every arm is scored
+##  against the SAME real entry vector, whether or not its fit used it, so
+##  the only thing that differs between phases is the fit.
 ##
-##  cens.model="km" is used deliberately: cens.model="rfsrc" was found to be
-##  non-deterministic between calls (a pre-existing gap, unrelated to left
-##  truncation -- see docs/left_truncation_metrics_roadmap.md).
+##  get.brier.survival() and get.auc.survival() only accept rfsrc objects,
+##  so each arm's survival matrix is wrapped in a minimal shim.
+##  cens.model = "km" because cens.model = "rfsrc" is not deterministic.
 
-rfsrc_shim <- function(Shat_own, tg, time, status) {
-  mort <- risk_score(Shat_own)
+rfsrc_shim <- function(Shat_own, mort, tg, time, status) {
   o <- list(
     family        = "surv",
     yvar          = cbind(time, status),
@@ -183,54 +213,124 @@ rfsrc_shim <- function(Shat_own, tg, time, status) {
   o
 }
 
-##  Reports crps: the Brier curve integrated over the whole time grid into
-##  one number, same shape as MAD's overall and the C-index scorer.
-
-brier_arm <- function(Shat_own, tg, time, status, entry) {
-  get.brier.survival(rfsrc_shim(Shat_own, tg, time, status),
-                     cens.model = "km", entry.time = entry)$crps
+brier_A <- function(Shat_own, mort, tg, time, status, entry) {
+  b <- get.brier.survival(rfsrc_shim(Shat_own, mort, tg, time, status),
+                          cens.model = "km", entry.time = entry)
+  stopifnot(nrow(b$brier.score) == length(tg))
+  list(overall = b$crps, by_time = b$brier.score$brier.score)
 }
 
-##  Time-dependent (cumulative/dynamic) AUC -- see
-##  docs/auc_left_truncation.md. A third view of the same fits, distinct
-##  from both neighbours: MAD asks whether the predicted curve is
-##  numerically right, Brier whether it is calibrated, the C-index whether
-##  the ranking is right overall -- and this whether the ranking is right
-##  *at each time point*, against the risk set actually alive then. That
-##  last distinction is the one left truncation attacks, which is why a
-##  time-resolved ranking metric earns its place next to the C-index.
-##
-##  get.auc.survival() reports iauc, the AUC curve time-averaged into one
-##  number, and it is HIGHER-is-better -- the only scorer here that is.
-##  Reporting 1 - iauc converts it to an error, matching the convention
-##  every other column in these tables already follows (get.cindex() does
-##  exactly the same thing, returning 1 - C rather than C). Nothing
-##  downstream then needs a per-metric sign rule.
-##
-##  Unlike the C-index, this scorer is evaluated separately at every grid
-##  time, so it has a genuine by-time curve to report alongside the summary
-##  number -- and that curve carries information the average destroys. The
-##  entry-aware and entry-blind versions tend to separate at EARLY times,
-##  where a large share of subjects have not entered yet, then converge once
-##  nearly everyone has. Time-averaging the two into single numbers can make
-##  them look nearly identical while the curves differ substantially.
-##
-##  So both are returned: `overall` (1 - iauc, the scalar that goes in the
-##  tables) and `by_time` (1 - AUC(t) on the shared grid). The curve comes
-##  back on the caller's own tgrid, so it lines up with MAD's by_time and
-##  can be averaged across replications the same way. NA grid points -- times
-##  with no cases or no controls, routine at the very start and end -- are
-##  preserved and handled by na.rm at aggregation.
-
-auc_arm <- function(Shat_own, tg, time, status, entry) {
-  a <- get.auc.survival(rfsrc_shim(Shat_own, tg, time, status),
+auc_A <- function(Shat_own, mort, tg, time, status, entry) {
+  a <- get.auc.survival(rfsrc_shim(Shat_own, mort, tg, time, status),
                         cens.model = "km", entry.time = entry)
-  ## get.auc.survival() evaluates on event.info$time.interest, which for the
-  ## shim is tg itself -- assert rather than assume, since a silent length
-  ## mismatch would misalign every by-time curve downstream.
   stopifnot(length(a$auc$auc) == length(tg))
-  list(overall = 1 - a$iauc,
-       by_time = 1 - a$auc$auc)
+  list(overall = 1 - a$iauc, by_time = 1 - a$auc$auc)
+}
+
+## Calibration: Q groups by predicted S(t*|x); compare the mean prediction
+## with the observed survival in the group. `observed(g)` returns the
+## observed survival at t* for the subjects in index set g.
+calibration_error <- function(s_star, observed, Q = 10L) {
+  grp <- ceiling(rank(s_star, ties.method = "first") * Q / length(s_star))
+  p <- o <- numeric(Q); size <- integer(Q)
+  for (q in seq_len(Q)) {
+    g <- which(grp == q)
+    p[q] <- mean(s_star[g]); o[q] <- observed(g); size[q] <- length(g)
+  }
+  list(ce = sum(size / length(s_star) * abs(p - o)), predicted = p, observed = o)
+}
+
+calibration_A <- function(s_star, t_star, time, status, entry) {
+  calibration_error(s_star, function(g) km_at(km_lt(entry[g], time[g], status[g]), t_star))
+}
+
+
+## ---------------------------------------------------------------------
+##  2e. Version B: time zero (new untruncated, uncensored test sample)
+## ---------------------------------------------------------------------
+
+## Plain concordance error over all pairs with T_i < T_j, optionally only
+## pairs whose earlier time lies in (lo, hi). Mmat: one column per arm.
+cindex_B <- function(Tt, Mmat, lo = -Inf, hi = Inf) {
+  num <- numeric(ncol(Mmat)); den <- 0
+  for (i in which(Tt > lo & Tt < hi)) {
+    j <- Tt > Tt[i]; nj <- sum(j)
+    if (!nj) next
+    Mj <- Mmat[j, , drop = FALSE]; Mi <- rep(Mmat[i, ], each = nj)
+    num <- num + colSums(Mi > Mj) + 0.5 * colSums(Mi == Mj)
+    den <- den + nj
+  }
+  setNames(1 - num / den, colnames(Mmat))
+}
+
+brier_B <- function(Shat, Tt, tg) {
+  bs <- colMeans((outer(Tt, tg, ">") - Shat)^2)
+  list(overall = trapz_int(tg, bs), by_time = bs)
+}
+
+auc_B_curve <- function(Shat, Tt, tg) {
+  vapply(seq_along(tg), function(k) {
+    case <- Tt <= tg[k]; ctrl <- !case
+    weighted_mw(Shat[case, k], rep(1, sum(case)), Shat[ctrl, k])
+  }, numeric(1))
+}
+
+calibration_B <- function(s_star, t_star, Tt) {
+  calibration_error(s_star, function(g) mean(Tt[g] > t_star))
+}
+
+
+## ---------------------------------------------------------------------
+##  2f. Version C: source population from truncated data (IPW)
+## ---------------------------------------------------------------------
+##  Hartman, Kim, He & Kalbfleisch (2023, Biometrics) for concordance and
+##  Li et al. (2025, arXiv 2509.05693) for AUC. Censoring is entry plus a
+##  residual time W; entry is independent of (T, X).
+##
+##  pi(t) = P(entered by t and not yet censored at t)
+##        = int G_W(t - a) dF_L(a),
+##  with F_L from Wang (1991): weight 1/S_KM(L_i-) on each subject, S_KM the
+##  delayed-entry KM of all subjects; G_W the KM of the residual censoring
+##  time. A subject stopped by the administrative cutoff tau is censored
+##  for W, not a W-event: for t < tau, P(C >= t) does not involve tau.
+
+pi_hat_fun <- function(entry, time, status, tau = Inf) {
+  w   <- 1 / km_at(km_lt(entry, time, status), entry, left = TRUE)
+  wev <- as.integer(status == 0 & time < tau - 1e-8)
+  Gw  <- km_lt(rep(0, length(time)), time - entry, wev)
+  function(t) vapply(t, function(tt) {
+    a <- entry <= tt
+    sum(w[a] * km_at(Gw, tt - entry[a], left = TRUE))
+  }, numeric(1)) / sum(w)
+}
+
+## C^C error. Pairs: i has an event in (lo, hi), j still followed after
+## T_i and already entered; weight pi(T_i)^-2.
+cindex_C <- function(time, status, entry, Mmat, pi_ev, lo, hi) {
+  ev  <- which(status == 1)
+  num <- numeric(ncol(Mmat)); den <- 0
+  for (k in which(time[ev] > lo & time[ev] < hi)) {
+    i <- ev[k]
+    j <- time > time[i] & entry <= time[i]; nj <- sum(j)
+    if (!nj || !(pi_ev[k] > 0)) next
+    w  <- pi_ev[k]^-2
+    Mj <- Mmat[j, , drop = FALSE]; Mi <- rep(Mmat[i, ], each = nj)
+    num <- num + w * (colSums(Mi > Mj) + 0.5 * colSums(Mi == Mj))
+    den <- den + w * nj
+  }
+  setNames(1 - num / den, colnames(Mmat))
+}
+
+## AUC^C(t): cases (event by t) weighted 1/pi(T_i); controls are subjects
+## under observation at t, unweighted. Marker: S(t|x) from time zero.
+auc_C_curve <- function(Shat_own, time, status, entry, pi_ev, tg) {
+  ev <- which(status == 1)
+  vapply(seq_along(tg), function(k) {
+    c_ok <- time[ev] <= tg[k] & pi_ev > 0
+    case <- ev[c_ok]
+    ctrl <- entry <= tg[k] & time > tg[k]
+    weighted_mw(Shat_own[case, k], 1 / pi_ev[c_ok], Shat_own[ctrl, k])
+  }, numeric(1))
 }
 
 
@@ -254,7 +354,8 @@ build_arms <- function(hp) {
   list(
     cox_std = list(
       fit  = function(d, entry, xn, seed) coxph(surv_formula(xn), data = d),
-      surv = function(fit, Xtest, Xtest_df, tg) cox_survival_matrix(fit, Xtest, tg)
+      pred = function(fit, Xtest, Xtest_df, tg)
+        list(S = cox_survival_matrix(fit, Xtest, tg), M = cox_mortality(fit, Xtest, tg))
     ),
     cox_lt = list(
       fit  = function(d, entry, xn, seed) {
@@ -262,21 +363,22 @@ build_arms <- function(hp) {
         dd$.entry <- entry
         coxph(surv_formula(xn, "Surv(.entry, time, status)"), data = dd)
       },
-      surv = function(fit, Xtest, Xtest_df, tg) cox_survival_matrix(fit, Xtest, tg)
+      pred = function(fit, Xtest, Xtest_df, tg)
+        list(S = cox_survival_matrix(fit, Xtest, tg), M = cox_mortality(fit, Xtest, tg))
     ),
     rsf_std = list(
       fit  = function(d, entry, xn, seed) {
         rfsrc(surv_formula(xn), data = d, ntree = hp$ntree, mtry = hp$mtry,
               nodesize = hp$nodesize, seed = seed)
       },
-      surv = function(fit, Xtest, Xtest_df, tg) rsf_survival_matrix(fit, Xtest_df, tg)
+      pred = function(fit, Xtest, Xtest_df, tg) rsf_predict(fit, Xtest_df, tg)
     ),
     rsf_lt = list(
       fit  = function(d, entry, xn, seed) {
         rfsrc(surv_formula(xn), data = d, ntree = hp$ntree, mtry = hp$mtry,
               nodesize = hp$nodesize, seed = seed, entry.time = entry)
       },
-      surv = function(fit, Xtest, Xtest_df, tg) rsf_survival_matrix(fit, Xtest_df, tg)
+      pred = function(fit, Xtest, Xtest_df, tg) rsf_predict(fit, Xtest_df, tg)
     )
   )
 }
@@ -317,95 +419,193 @@ ARM_KEYS <- c("p1_cox_std", "p1_cox_lt", "p1_rsf_std", "p1_rsf_lt",
 
 run_replication <- function(rep_id, setup, sim,
                             scorer = scorer_mad_vs_truth,
-                            m_test = 200L,
-                            verify_noop = FALSE) {
+                            m_test = 2000L,
+                            verify_noop = FALSE,
+                            t_star = NULL,
+                            window_q = c(0.1, 0.9)) {
   seed_r <- setup$meta$master_seed + 1000L + rep_id
   set.seed(seed_r)
 
   tg   <- setup$time_grid
-  arms <- build_arms(setup$rsf_hp)
+  tau  <- if (is.null(setup$tau)) Inf else setup$tau
+  ## Forest settings: one set per fit when the review-2 pilot chose them
+  ## (rsf_hp_blind / rsf_hp_aware / rsf_hp_ref); otherwise the shared rsf_hp.
+  hp_blind <- if (is.null(setup$rsf_hp_blind)) setup$rsf_hp else setup$rsf_hp_blind
+  hp_aware <- if (is.null(setup$rsf_hp_aware)) setup$rsf_hp else setup$rsf_hp_aware
+  hp_ref   <- if (is.null(setup$rsf_hp_ref))   hp_blind      else setup$rsf_hp_ref
+  arms       <- build_arms(hp_blind)
+  arms_aware <- build_arms(hp_aware)
+  arms_ref   <- build_arms(hp_ref)
 
-  ## ---- one sample, shared by both phases ----
-  ## Covariates are whatever is not part of the response, so a simulation
-  ## can name them however it likes (x1..xp, or x1..x3 + z1..z2 to keep a
-  ## nuisance/primary distinction). A name-prefix rule would silently drop
-  ## any column that did not match.
+  ## ---- one training sample, shared by both phases ----
   train <- sim$draw_train(setup)
   xn    <- setdiff(names(train), c("entry", "time", "status"))
   stopifnot(length(xn) > 0, all(c("entry", "time", "status") %in% names(train)))
   d     <- train[, c(xn, "time", "status")]      # entry withheld
   entry <- train$entry
+  time  <- train$time
+  status <- train$status
   zero  <- rep(0, nrow(d))
 
-  ## ---- test set and truth, shared by every arm ----
+  ## ---- version-B test sample: population covariates, true event times ----
   Xtest <- sim$draw_test(setup, m_test)
   if (is.null(colnames(Xtest))) colnames(Xtest) <- xn
-  ## Column order must line up with the training frame: the Cox arms index
-  ## Xtest by coefficient name, and sim$truth reads columns positionally.
   stopifnot(identical(colnames(Xtest), xn))
+  Ttest <- sim$draw_test_time(Xtest, setup)
   Xtest_df <- as.data.frame(Xtest)
   ctx <- list(Strue = sim$truth(Xtest, tg, setup))
 
-  run_arm <- function(key, e) {
-    a   <- arms[[key]]
-    fit <- a$fit(d, e, xn, -seed_r)
-    list(fit = fit, Shat = a$surv(fit, Xtest, Xtest_df, tg))
+  run_arm <- function(key, e, arm_set = arms, data = d) {
+    a   <- arm_set[[key]]
+    t0  <- proc.time()[["elapsed"]]
+    fit <- a$fit(data, e, xn, -seed_r)
+    secs <- proc.time()[["elapsed"]] - t0
+    c(list(fit = fit, seconds = secs), a$pred(fit, Xtest, Xtest_df, tg))
   }
 
   r_cox_p1  <- run_arm("cox_lt",  zero)
   r_rsf_p1  <- run_arm("rsf_lt",  zero)
   r_cox_p2  <- run_arm("cox_lt",  entry)
-  r_rsf_p2  <- run_arm("rsf_lt",  entry)
+  r_rsf_p2  <- run_arm("rsf_lt",  entry, arms_aware)
+
+  ## ---- reference: same study without truncation (entry 0, same censoring
+  ## rule), drawn after the training and test samples so they are unchanged ----
+  s0 <- setup; s0$ltrc$cU <- 0; s0$ltrc$cL <- 0
+  ref <- sim$draw_train(s0)
+  stopifnot(identical(setdiff(names(ref), c("entry", "time", "status")), xn), all(ref$entry == 0))
+  d_ref <- ref[, c(xn, "time", "status")]
+  r_cox_ref <- run_arm("cox_std", rep(0, nrow(d_ref)), arms_ref, d_ref)
+  r_rsf_ref <- run_arm("rsf_lt",  rep(0, nrow(d_ref)), arms_ref, d_ref)
 
   if (verify_noop) {
     r_cox_std <- run_arm("cox_std", zero)
     r_rsf_std <- run_arm("rsf_std", zero)
-    noop <- c(cox = max(abs(r_cox_std$Shat - r_cox_p1$Shat)),
-              rsf = max(abs(r_rsf_std$Shat - r_rsf_p1$Shat)))
+    noop <- c(cox = max(abs(r_cox_std$S - r_cox_p1$S)),
+              rsf = max(abs(r_rsf_std$S - r_rsf_p1$S)))
   } else {
     r_cox_std <- r_cox_p1        # proven identical; see block comment above
     r_rsf_std <- r_rsf_p1
     noop <- c(cox = NA_real_, rsf = NA_real_)
   }
 
-  S <- list(
-    p1_cox_std = r_cox_std$Shat, p1_cox_lt = r_cox_p1$Shat,
-    p1_rsf_std = r_rsf_std$Shat, p1_rsf_lt = r_rsf_p1$Shat,
-    p2_cox_std = r_cox_std$Shat, p2_cox_lt = r_cox_p2$Shat,
-    p2_rsf_std = r_rsf_std$Shat, p2_rsf_lt = r_rsf_p2$Shat
-  )[ARM_KEYS]
+  R <- list(p1_cox_std = r_cox_std, p1_cox_lt = r_cox_p1,
+            p1_rsf_std = r_rsf_std, p1_rsf_lt = r_rsf_p1,
+            p2_cox_std = r_cox_std, p2_cox_lt = r_cox_p2,
+            p2_rsf_std = r_rsf_std, p2_rsf_lt = r_rsf_p2)[ARM_KEYS]
 
-  sc <- lapply(S, score_arm, ctx = ctx, scorer = scorer)
+  ## ---- MAD against the true curves (test covariates) ----
+  sc <- lapply(R, function(r) score_arm(r$S, ctx, scorer))
 
-  ## ---- C-index: each arm's own-data survival curve, real outcomes ----
+  ## ---- own-data curves and risk scores (RSF OOB, Cox in-sample) ----
   Xtrain <- as.matrix(d[, xn, drop = FALSE])
-  Shat_own <- list(
-    p1_cox_std = cox_survival_matrix(r_cox_std$fit, Xtrain, tg),
-    p1_cox_lt  = cox_survival_matrix(r_cox_p1$fit,  Xtrain, tg),
-    p1_rsf_std = step_to_grid(r_rsf_std$fit$survival.oob, r_rsf_std$fit$time.interest, tg),
-    p1_rsf_lt  = step_to_grid(r_rsf_p1$fit$survival.oob,  r_rsf_p1$fit$time.interest, tg),
-    p2_cox_std = cox_survival_matrix(r_cox_std$fit, Xtrain, tg),  # phase-invariant, as above
-    p2_cox_lt  = cox_survival_matrix(r_cox_p2$fit,  Xtrain, tg),
-    p2_rsf_std = step_to_grid(r_rsf_std$fit$survival.oob, r_rsf_std$fit$time.interest, tg),
-    p2_rsf_lt  = step_to_grid(r_rsf_p2$fit$survival.oob,  r_rsf_p2$fit$time.interest, tg)
-  )[ARM_KEYS]
-  cindex <- vapply(Shat_own, cindex_arm, numeric(1),
-                   time = train$time, status = train$status, entry = entry)
-  brier <- vapply(Shat_own, brier_arm, numeric(1),
-                  tg = tg, time = train$time, status = train$status, entry = entry)
-  ## AUC returns a scalar and a curve; keep them apart so `auc` stays the
-  ## same 8-column shape as cindex/brier and phase_table() keeps working.
-  auc_full <- lapply(Shat_own, auc_arm,
-                     tg = tg, time = train$time, status = train$status, entry = entry)
+  own <- lapply(R, function(r) {
+    if (inherits(r$fit, "coxph")) {
+      list(S = cox_survival_matrix(r$fit, Xtrain, tg),
+           M = cox_mortality(r$fit, Xtrain, tg))
+    } else {
+      list(S = step_to_grid(r$fit$survival.oob, r$fit$time.interest, tg),
+           M = r$fit$predicted.oob)
+    }
+  })
+  M_own  <- sapply(own, `[[`, "M")
+  M_test <- sapply(R, `[[`, "M")
+  stopifnot(!anyNA(M_own), !anyNA(M_test))
+
+  k_star <- if (is.null(t_star)) which.min(abs(tg - median(Ttest))) else which.min(abs(tg - t_star))
+  ts     <- tg[k_star]
+  lo     <- unname(quantile(time[status == 1], window_q[1]))
+  hi     <- unname(quantile(time[status == 1], window_q[2]))
+  in_win <- tg >= lo & tg <= hi
+
+  ## ---- version A ----
+  cindex_A <- vapply(ARM_KEYS, function(k)
+    get.cindex(time, status, M_own[, k], entry = entry), numeric(1))
+  cindex_A_surv <- vapply(ARM_KEYS, function(k)
+    get.cindex(time, status, surv_risk_score(own[[k]]$S), entry = entry), numeric(1))
+  bA <- lapply(ARM_KEYS, function(k) brier_A(own[[k]]$S, M_own[, k], tg, time, status, entry))
+  aA <- lapply(ARM_KEYS, function(k) auc_A(own[[k]]$S, M_own[, k], tg, time, status, entry))
+  cA <- lapply(ARM_KEYS, function(k) calibration_A(own[[k]]$S[, k_star], ts, time, status, entry))
+
+  ## ---- version B ----
+  cindex_B_all <- cindex_B(Ttest, M_test)
+  cindex_B_win <- cindex_B(Ttest, M_test, lo, hi)
+  bB <- lapply(ARM_KEYS, function(k) brier_B(R[[k]]$S, Ttest, tg))
+  aB_curve <- lapply(ARM_KEYS, function(k) auc_B_curve(R[[k]]$S, Ttest, tg))
+  cB <- lapply(ARM_KEYS, function(k) calibration_B(R[[k]]$S[, k_star], ts, Ttest))
+
+  ## ---- review 2: signed bias, reference fits, KM baselines, true model ----
+  ## Extra rows are scored on the same test sample with the version-B metrics.
+  bias_t <- lapply(R, function(r) colMeans(r$S - ctx$Strue))
+  km_curve <- function(e) {
+    km <- km_lt(e, time, status)
+    matrix(km_at(km, tg), nrow(Xtest), length(tg), byrow = TRUE)
+  }
+  S_extra <- list(ref_cox = r_cox_ref$S, ref_rsf = r_rsf_ref$S,
+                  km_blind = km_curve(zero), km_aware = km_curve(entry), truth = ctx$Strue)
+  M_extra <- sapply(names(S_extra), function(k) {
+    if (k == "ref_cox") return(r_cox_ref$M)
+    if (k == "ref_rsf") return(r_rsf_ref$M)
+    rowSums(-log(pmax(S_extra[[k]], 1e-300)))      # summed cumulative hazard
+  })
+  extra_metrics <- t(sapply(names(S_extra), function(k) {
+    S <- S_extra[[k]]
+    c(overall  = mean(abs(S - ctx$Strue)),
+      bias     = mean(S - ctx$Strue),
+      cindex_B = unname(cindex_B(Ttest, M_extra[, k, drop = FALSE])),
+      brier_B  = brier_B(S, Ttest, tg)$overall,
+      auc_B    = 1 - trapz_mean(tg, auc_B_curve(S, Ttest, tg)),
+      calib_B  = calibration_B(S[, k_star], ts, Ttest)$ce)
+  }))
+  fit_seconds <- c(cox_blind = r_cox_p1$seconds, cox_aware = r_cox_p2$seconds,
+                   rsf_blind = r_rsf_p1$seconds, rsf_aware = r_rsf_p2$seconds,
+                   cox_ref = r_cox_ref$seconds, rsf_ref = r_rsf_ref$seconds)
+
+  ## ---- version C ----
+  pi_fun <- pi_hat_fun(entry, time, status, tau)
+  pi_ev  <- pi_fun(time[status == 1])
+  cindex_C_win <- cindex_C(time, status, entry, M_own, pi_ev, lo, hi)
+  aC_curve <- lapply(ARM_KEYS, function(k) auc_C_curve(own[[k]]$S, time, status, entry, pi_ev, tg))
+
+  named <- function(x) setNames(x, ARM_KEYS)
+  vec   <- function(lst, f) named(vapply(lst, f, numeric(1)))
+  mat   <- function(lst) { m <- do.call(rbind, lst); rownames(m) <- ARM_KEYS; m }
 
   list(
     overall     = vapply(sc, `[[`, numeric(1), "overall"),
     by_time     = do.call(rbind, lapply(sc, `[[`, "by_time")),
     noop        = noop,
-    cindex      = cindex,
-    brier       = brier,
-    auc         = vapply(auc_full, `[[`, numeric(1), "overall"),
-    auc_by_time = do.call(rbind, lapply(auc_full, `[[`, "by_time"))
+    ## version A (entered cohort, training sample)
+    cindex      = cindex_A,
+    cindex_A_surv = cindex_A_surv,
+    brier       = vec(bA, function(x) x$overall),
+    brier_by_time = mat(lapply(bA, `[[`, "by_time")),
+    auc         = vec(aA, function(x) x$overall),
+    auc_by_time = mat(lapply(aA, `[[`, "by_time")),
+    calib_A     = vec(cA, function(x) x$ce),
+    calib_A_groups = lapply(setNames(cA, ARM_KEYS), function(x) x[c("predicted", "observed")]),
+    ## version B (time zero, test sample)
+    cindex_B    = cindex_B_all,
+    cindex_B_win = cindex_B_win,
+    brier_B     = vec(bB, function(x) x$overall),
+    brier_B_by_time = mat(lapply(bB, `[[`, "by_time")),
+    auc_B       = vec(aB_curve, function(x) 1 - trapz_mean(tg, x)),
+    auc_B_win   = vec(aB_curve, function(x) 1 - trapz_mean(tg[in_win], x[in_win])),
+    auc_B_by_time = 1 - mat(aB_curve),
+    calib_B     = vec(cB, function(x) x$ce),
+    calib_B_groups = lapply(setNames(cB, ARM_KEYS), function(x) x[c("predicted", "observed")]),
+    ## version C (IPW, training sample)
+    cindex_C_win = cindex_C_win,
+    auc_C_win   = vec(aC_curve, function(x) 1 - trapz_mean(tg[in_win], x[in_win])),
+    auc_C_by_time = 1 - mat(aC_curve),
+    ## review 2 additions
+    bias        = vapply(bias_t, mean, numeric(1)),
+    bias_by_time = do.call(rbind, bias_t),
+    extra       = extra_metrics,
+    fit_seconds = fit_seconds,
+    hp_used     = rbind(blind = unlist(hp_blind), aware = unlist(hp_aware), ref = unlist(hp_ref)),
+    ## evaluation settings for this replication
+    settings    = c(t_star = ts, window_lo = lo, window_hi = hi,
+                    censored = mean(status == 0), m_test = m_test)
   )
 }
 
@@ -460,9 +660,19 @@ spawn_cluster <- function(srcs, n_cores,
   })
 }
 
+## Fixed calibration time t* for a scenario: the population median event
+## time, from a large draw, snapped to the time grid. Drawn under its own
+## seed; replications reseed themselves, so this does not affect them.
+scenario_t_star <- function(setup, sim, n = 20000L) {
+  set.seed(setup$meta$master_seed + 7L)
+  X <- sim$draw_test(setup, n)
+  tg <- setup$time_grid
+  tg[which.min(abs(tg - median(sim$draw_test_time(X, setup))))]
+}
+
 run_experiment <- function(n_rep, setup, sim, sources,
                            scorer = scorer_mad_vs_truth,
-                           m_test = 200L,
+                           m_test = 2000L,
                            n_cores = max(1L, parallel::detectCores() - 1L),
                            verify_noop = FALSE,
                            package_provenance = simulation_package_provenance()) {
@@ -470,6 +680,7 @@ run_experiment <- function(n_rep, setup, sim, sources,
   if (!identical(package_provenance, simulation_package_provenance())) {
     stop("Installed packages changed since the simulation cache key was computed. Restart R and rerun.")
   }
+  t_star <- scenario_t_star(setup, sim)
 
   batches <- split(seq_len(n_rep), ceiling(seq_len(n_rep) / n_cores))
   res <- vector("list", n_rep)
@@ -477,14 +688,14 @@ run_experiment <- function(n_rep, setup, sim, sources,
   done <- 0L
 
   n_fits <- if (verify_noop) 6L else 4L
-  cat(sprintf("running %d reps x %d fits on %d cores (respawned/batch)...\n",
-              n_rep, n_fits, n_cores))
+  cat(sprintf("running %d reps x %d fits on %d cores (respawned/batch), t* = %.4g...\n",
+              n_rep, n_fits, n_cores, t_star))
   for (b in batches) {
     cl <- spawn_cluster(srcs, n_cores, package_provenance)
     res[b] <- tryCatch(
       parallel::parLapply(cl, b, run_replication, setup = setup,
                           sim = sim, scorer = scorer, m_test = m_test,
-                          verify_noop = verify_noop),
+                          verify_noop = verify_noop, t_star = t_star),
       finally = parallel::stopCluster(cl)
     )
     done <- done + length(b)
@@ -492,37 +703,53 @@ run_experiment <- function(n_rep, setup, sim, sources,
     cat(sprintf("  %3d/%d  (%.1f min elapsed, ~%.1f min left)\n",
                 done, n_rep, el, el / done * (n_rep - done)))
   }
+  combine_replications(res, setup, sim, scorer, m_test, t_star, package_provenance)
+}
 
-  by_time <- Reduce(`+`, lapply(res, `[[`, "by_time")) / n_rep
-  rownames(by_time) <- ARM_KEYS
-  ## AUC's curve is averaged the same way, but element-wise with na.rm: a
-  ## grid time can be undefined (no cases or no controls) in some
-  ## replications and not others, so a plain sum would poison the whole
-  ## column with NA. Times undefined in *every* replication stay NA and are
-  ## simply not plotted.
-  auc_stack   <- simplify2array(lapply(res, `[[`, "auc_by_time"))
-  auc_by_time <- apply(auc_stack, c(1, 2), mean, na.rm = TRUE)
-  auc_by_time[is.nan(auc_by_time)] <- NA_real_
-  rownames(auc_by_time) <- ARM_KEYS
-
-  list(
-    overall      = as.data.frame(do.call(rbind, lapply(res, `[[`, "overall"))),
-    by_time      = by_time,
-    noop         = as.data.frame(do.call(rbind, lapply(res, `[[`, "noop"))),
-    cindex       = as.data.frame(do.call(rbind, lapply(res, `[[`, "cindex"))),
-    brier        = as.data.frame(do.call(rbind, lapply(res, `[[`, "brier"))),
-    auc          = as.data.frame(do.call(rbind, lapply(res, `[[`, "auc"))),
-    auc_by_time  = auc_by_time,
+## Per-replication results -> one result object. Scalar fields become
+## n_rep x 8 data frames; curves are averaged over replications with
+## na.rm (a grid time can be undefined in some replications).
+combine_replications <- function(res, setup, sim, scorer, m_test, t_star,
+                                 package_provenance) {
+  n_rep <- length(res)
+  frame <- function(f) as.data.frame(do.call(rbind, lapply(res, `[[`, f)))
+  curve <- function(f) {
+    st <- simplify2array(lapply(res, `[[`, f))
+    m  <- apply(st, c(1, 2), mean, na.rm = TRUE)
+    m[is.nan(m)] <- NA_real_
+    rownames(m) <- ARM_KEYS
+    m
+  }
+  groups <- function(f) lapply(setNames(ARM_KEYS, ARM_KEYS), function(k) {
+    list(predicted = rowMeans(sapply(res, function(r) r[[f]][[k]]$predicted)),
+         observed  = rowMeans(sapply(res, function(r) r[[f]][[k]]$observed), na.rm = TRUE))
+  })
+  scalar_fields <- c("overall", "noop", "cindex", "cindex_A_surv", "brier", "auc",
+                     "calib_A", "cindex_B", "cindex_B_win", "brier_B", "auc_B",
+                     "auc_B_win", "calib_B", "cindex_C_win", "auc_C_win", "settings",
+                     "bias", "fit_seconds")
+  curve_fields <- c("by_time", "brier_by_time", "auc_by_time", "brier_B_by_time",
+                    "auc_B_by_time", "auc_C_by_time", "bias_by_time")
+  out <- c(setNames(lapply(scalar_fields, frame), scalar_fields),
+           setNames(lapply(curve_fields, curve), curve_fields))
+  c(out, list(
+    calib_A_groups = groups("calib_A_groups"),
+    calib_B_groups = groups("calib_B_groups"),
+    ## extra rows (reference fits, KM baselines, true model): reps x metrics per row
+    extra        = lapply(setNames(rownames(res[[1]]$extra), rownames(res[[1]]$extra)), function(k)
+                     as.data.frame(do.call(rbind, lapply(res, function(r) r$extra[k, ])))),
+    hp_used      = res[[1]]$hp_used,
     tgrid        = setup$time_grid,
+    t_star       = t_star,
     n_rep        = n_rep,
     m_test       = m_test,
     scorer_label = scorer$label,
-    cindex_label = "C-index error (1-C, truncation-aware, lower=better) on training sample",
-    brier_label  = "CRPS (Brier score integrated over t, truncation-aware, lower=better) on training sample",
-    auc_label    = "AUC error (1-AUC, time-averaged, truncation-aware, lower=better) on training sample",
+    cindex_label = "Concordance error 1-C, version A (entered cohort, training sample), mortality score",
+    brier_label  = "Integrated Brier score, version A (entered cohort, training sample)",
+    auc_label    = "Time-averaged AUC error 1-AUC, version A (entered cohort, training sample)",
     sim_name     = sim$name,
     package_provenance = package_provenance
-  )
+  ))
 }
 
 
