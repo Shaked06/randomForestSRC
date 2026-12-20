@@ -158,8 +158,20 @@ One new set of replications with all changes together, then update tables, figur
 
 ## Aligned with Malka (2026-12-02)
 
-- [ ] C-index: Hartman et al. (2023), the WEIGHTED version C^IPW2 (Sec. 4.3, Eq. 7; whole
-      population), decided 2026-12-02. Package currently has C^LT (Eq. 4); needs adding.
+- [x] C-index: Hartman et al. (2023), the WEIGHTED version C^IPW2 (Sec. 4.3, Eq. 7; whole
+      population), decided 2026-12-02. Added to the package 2026-12-19 (commit cd61e0c):
+      get.cindex(..., entry, population = TRUE, window, admin.cutoff); equals the sim
+      engine's cindex_C exactly. Sim results already store it (cindex_C_win), no rerun.
+- [x] Thesis: split 6.5 into "observed population" (C^LT, Brier) and "whole population"
+      (C^IPW2, AUC), with matching 3.4 text. Done 2026-12-19 (approved): two tables
+      tab:package-scores-observed / tab:package-scores-population; 3.4 intro, 3.4.1
+      (C^IPW eq. + window) and closing paragraph updated. Needs an Overleaf compile check.
+- Window (decided 2026-12-19: keep as is for now): our C^IPW2 and AUC use events between
+  the 10th and 90th percentiles of observed event times. Hartman's own choice: tau_A = 5th
+  percentile of ENTRY times in their simulations (0 in their real data), tau_D "close to
+  t_max while keeping weights bounded"; they recommend a sensitivity check over several
+  windows. Ours follows the same idea but is narrower. Changing it needs a rerun of fits
+  (predictions are not stored). The unweighted C^LT uses all events.
 - [ ] Brier score: base it on the LTRCforests implementation (sbrier_ltrc + predictProb).
       Steps: (1) understand what they do; (2) check whether their code is right, and if not,
       why; (3) explain how we plan to improve it.

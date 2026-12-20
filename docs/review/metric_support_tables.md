@@ -87,7 +87,7 @@ $$
 
 | Score | What we take | Source | Status in our work |
 |---|---|---|---|
-| C-index | C^IPW2: C^LT pairs weighted by 1/π(T_i)² | Hartman et al. (2023), Eq. 7 | ✗ to add (π(t) already in our work for the AUC) |
+| C-index | C^IPW2: C^LT pairs weighted by 1/π(T_i)² | Hartman et al. (2023), Eq. 7 | ✓ Done (`get.cindex(..., population = TRUE)`; events between the 10th and 90th percentiles of event times) |
 | Brier | — | no paper found | ✗ not planned |
 | AUC | Cases weighted 1/π(T_i), controls unweighted | Li (2017); case weighting may come only from Li et al. (2025), not peer reviewed: to check in Li (2017) and raise with Malka | ✓ done |
 
@@ -109,7 +109,7 @@ RC = right censoring, LT = left truncation, LTRC = both.
 
 | R package | Score | RC only (censoring weights) | LTRC: existing work (entry + censoring weights) | LTRC: ours |
 |---|---|---|---|---|
-| randomForestSRC (CRAN) | C-index | ✓ Uno (`use.uno = TRUE`, default) | ✗ | ✗ (planned: C^IPW2, Hartman 2023, Eq. 7) |
+| randomForestSRC (CRAN) | C-index | ✓ Uno (`use.uno = TRUE`, default) | ✗ | ✓ C^IPW2 (Hartman 2023, Eq. 7) |
 | randomForestSRC (CRAN) | Brier | ✓ Graf | ✗ | ✗ (no paper found) |
 | randomForestSRC (CRAN) | AUC | ✓ Uno / Hung–Chiang | ✗ | ✓ Li et al. |
 | survival (`concordance`) | C-index | ✓ `timewt` options (Uno-type)\*\* | ✗ (not that we know) | |
