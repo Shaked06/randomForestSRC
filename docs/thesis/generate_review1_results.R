@@ -161,13 +161,20 @@ simple_table("calib_B", "calibration-results.tex",
   "tab:calibration", gd = 4)
 
 ## Package check: entry-aware scores on the truncated training data.
-versioned_table(c("cindex", "brier", "auc_C_win"), c("Concordance error", "IBS", "AUC error"),
-  "package-scores.tex",
-  paste("Entry-aware scores on the truncated training data (Section~\\ref{sec:package-scores}): OOB for RSF, in-sample for Cox.",
-        "Error is the mean entry-aware score. Concordance and IBS describe the entered cohort; the AUC",
-        "(Li et al.) describes the source population and is averaged over the times between the 10th and",
-        "90th percentiles of the observed event times."),
-  "tab:package-scores", d = c(5, 4, 5))
+versioned_table(c("cindex", "brier"), c("Concordance error", "IBS"),
+  "package-scores-observed.tex",
+  paste("Entry-aware scores that describe the observed subjects, computed on the truncated training data",
+        "(Section~\\ref{sec:package-scores}): OOB for RSF, in-sample for Cox. Error is the mean score.",
+        "Concordance is unweighted and uses all events."),
+  "tab:package-scores-observed", d = c(5, 4))
+versioned_table(c("cindex_C_win", "auc_C_win"), c("Concordance error", "AUC error"),
+  "package-scores-population.tex",
+  paste("Entry-aware scores that describe the whole population, computed on the truncated training data",
+        "(Section~\\ref{sec:package-scores}): OOB for RSF, in-sample for Cox. Error is the mean score.",
+        "Concordance is weighted as in Hartman et al.\\ and the AUC as in Li et al.; both use the times",
+        "between the 10th and 90th percentiles of the observed event times."),
+  "tab:package-scores-population", d = c(5, 5))
+unlink(file.path(dest, "tables", "package-scores.tex"))
 unlink(file.path(dest, "tables", "ipw-check.tex"))
 
 ## ---- percentage reductions (MAD and version B) ----

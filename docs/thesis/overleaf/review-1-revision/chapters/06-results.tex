@@ -149,23 +149,34 @@ standard errors.}
 \end{figure}
 
 \section{Package scores on the training data}
-\input{tables/package-scores}
 This section checks the package's own scores
 (Section~\ref{sec:package-scores}) on the kind of data a user has: the
 truncated training sample. They are not our main evaluation
 (Chapter~\ref{ch:evaluation}), but they show whether the scores a user sees
 after fitting point in the same direction. For the forest the scores use OOB
 predictions. Cox regression has no OOB predictions, so it is scored on the
-same data it was fitted on, which makes its scores somewhat optimistic.
+same data it was fitted on, which makes its scores somewhat optimistic. The
+scores fall into two groups: those that describe the observed subjects, who
+survived long enough to enter the study, and those that describe the whole
+population.
 
-Table~\ref{tab:package-scores} gives the entry-aware scores of
-Section~\ref{sec:package-scores}, computed on the truncated training data.
-The integrated Brier score fell in every scenario, by 3.3--7.0\% for Cox and
-2.4--6.7\% for RSF. The AUC error, which describes the whole population, did
-not change for Cox (at most 0.2\%) and fell by 0.7--8.6\% for RSF.
-Concordance error barely changed for Cox (at most 0.3\%) and fell by
-1.3--2.4\% for RSF in five of the six scenarios. The concordance and Brier
-score describe the entered cohort and can differ from the test-sample
-results: in Scenario~2,
-RSF concordance error rose in all 100 replications on the training data but
-fell on the test sample.
+\subsection{Scores for the observed subjects}
+\input{tables/package-scores-observed}
+Table~\ref{tab:package-scores-observed} gives the unweighted concordance and
+the integrated Brier score. The integrated Brier score fell in every scenario,
+by 3.3--7.0\% for Cox and 2.4--6.7\% for RSF. Concordance error barely changed
+for Cox (at most 0.3\%) and fell by 1.3--2.4\% for RSF in five of the six
+scenarios. These scores describe the observed subjects and can differ from the
+test-sample results: in Scenario~2, RSF concordance error rose in all 100
+replications on the training data but fell on the test sample.
+
+\subsection{Scores for the whole population}
+\input{tables/package-scores-population}
+Table~\ref{tab:package-scores-population} gives the weighted concordance and
+the AUC, which describe the whole population. The AUC error did not change for
+Cox (at most 0.2\%) and fell by 0.7--8.6\% for RSF. The weighted concordance
+error changed by at most 0.5\% for Cox and fell by 1.4--2.6\% for RSF in five
+of the six scenarios; in Scenario~2 it again rose, in all 100 replications.
+The weighted and unweighted concordance differ little here (at most 0.008), so
+in these simulations the choice between the two groups does not change the
+conclusions.

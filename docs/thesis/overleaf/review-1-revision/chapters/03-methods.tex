@@ -120,8 +120,10 @@ makes the model look better than it is. The entry-aware concordance compares
 only pairs in which the later subject had already entered. The entry-aware
 Brier score scores only subjects who had entered, conditions each prediction
 on survival to entry, and estimates its censoring weights with entry-aware
-risk sets. The AUC uses a published weighting instead
-(Section~\ref{sec:package-auc}).
+risk sets. These two scores describe the subjects who were observed. The AUC,
+and a second, weighted version of the concordance, use published weights
+instead, so that they describe the whole population
+(Sections~\ref{sec:package-cindex} and~\ref{sec:package-auc}).
 
 The scores are needed only to evaluate a model, not to predict with it. If
 the data being scored are not left-truncated, the original scores can be used
@@ -158,6 +160,28 @@ used only to decide which pairs can be compared; the risk score is unchanged.
 This concordance is computed with \texttt{get.cindex(..., entry = L)}, and our
 tests check that it equals that of \texttt{survival::concordance} with a
 \texttt{(start, stop, event)} response.
+
+$C^{\mathrm{LT}}$ describes the subjects who were observed. Subjects who die
+early are rarely observed, because most of them die before they could enter,
+so pairs at early times are under-represented. \citet{hartman2023} also give a
+weighted version (their Eq.~7) that describes the whole population: each pair
+is weighted by $w_i=1/\widehat\pi(\widetilde T_i)^2$, where $\pi(t)$ is the
+probability of having entered by $t$ and not yet been censored at $t$,
+estimated as for the AUC (Section~\ref{sec:package-auc}):
+\begin{equation}
+ C^{\mathrm{IPW}}=
+ \frac{\sum_{i\neq j}w_i\,\delta_i\,\ind(\widetilde T_i<\widetilde T_j)\,
+       \ind(L_j\leq\widetilde T_i)\,\ind(\widehat M_i>\widehat M_j)}
+      {\sum_{i\neq j}w_i\,\delta_i\,\ind(\widetilde T_i<\widetilde T_j)\,
+       \ind(L_j\leq\widetilde T_i)}.
+\end{equation}
+At early times $\widehat\pi$ is small and the weights become very large, so
+\citet{hartman2023} use only events inside a time window. We use the events
+between the 10th and 90th percentiles of the observed event times, the same
+window as for the AUC. This concordance is computed with
+\texttt{get.cindex(..., entry = L, population = TRUE, window = ...)}; without
+a window, with all entry times zero and no censoring, every weight is one and
+it equals Harrell's concordance.
 
 After fitting, the package also reports concordance automatically, as the
 forest's OOB error rate $1-C^{\mathrm{LT}}$.
@@ -265,6 +289,8 @@ date are treated as stopped by the study end, not as censored (argument
 all entry times zero, $\widehat\pi$ reduces to the usual censoring weights and
 the score equals that of the original package.
 
-The concordance and Brier score describe the subjects who were observed, those
-who survived long enough to enter the study. The AUC, through its weights,
-describes the whole population.
+The scores therefore form two groups. The unweighted concordance
+$C^{\mathrm{LT}}$ and the Brier score describe the subjects who were observed,
+those who survived long enough to enter the study. The weighted concordance
+$C^{\mathrm{IPW}}$ and the AUC, through their weights, describe the whole
+population.
