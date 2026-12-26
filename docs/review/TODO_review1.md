@@ -194,7 +194,17 @@ One new set of replications with all changes together, then update tables, figur
     itself not read (Wiley 403); need library access. Also ours: L_j <= t (paper: L_j < t),
     admin cutoff is our addition, no Lai-Ying small-risk-set adjustment.
 
+## Queued work (decided 2026-12-26, run after the open-items review)
+- [ ] Pilot-only check: entry-blind forest with nodesize 1 and 3 (3 pilot samples per scenario,
+      same mtry grid). If MAD barely moves, add one sentence with the number in 5.3; if it
+      improves noticeably, discuss rerunning the main blind arm.
+
 ## To discuss with Malka
+- [ ] Bias-over-time plot for the entry-aware forest (reviewer point 12): not made. Decided
+      2026-12-26 (user): add only if Malka asks. bias_by_time is already saved, so no rerun needed.
+- [ ] Fifth arm (entry-blind forest with the entry-aware settings): not run. Decided 2026-12-26
+      (user): rely on the pilot check in 5.3 (blind MAD worse at aware settings in all 6
+      scenarios); "alone" now said only for Cox. Run it only if Malka asks.
 - [ ] Brier/calibration "version C": now dropped with the restructure (test sample is
       the main evaluation; package scores are a correctness check). Confirm she agrees.
 - [ ] Cox in-sample scores optimistic in Sc. 4-6 (only matters if version C returns).
@@ -208,7 +218,9 @@ One new set of replications with all changes together, then update tables, figur
       (AUC, concordance) barely changes. OK as the main message?
 - [ ] Zero-entry check ran in 52 reps of Sc. 1 (plus the earlier 600-rep run and the
       exact match with released 3.9.7). Enough?
-- [ ] Package Brier score: pooled censoring weights hold only approximately in our DGPs.
+- [x] Package Brier score: pooled censoring weights hold only approximately in our DGPs.
+      Decided 2026-12-26 (user): do not invent a fix; show IBS as "--" for Sc. 4-5 in Table
+      tab:package-scores-observed, with a caption note.
       Reason (external review point 10): C = L + W; with uniform W (Sc. 4-5) the censoring hazard at
       time t depends on time since entry, so one pooled G-hat is wrong. Exponential W (Sc. 1-3) and
       cutoff-only (Sc. 6) are fine. Affects only package Brier/AUC (6.5, Table 6.7). Dropped for now.

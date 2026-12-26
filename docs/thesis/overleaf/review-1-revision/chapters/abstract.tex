@@ -18,7 +18,9 @@ the same results as before.
 We test the extension in a simulation study with six scenarios. In each
 replication we draw one left-truncated sample and fit a Cox model and a random
 survival forest twice on it: once ignoring the entry times and once using
-them. Because both fits use the same data, the difference between them shows
-the effect of using entry times alone. Each scenario has 100 replications.
+them. Because both fits use the same data, for Cox the difference between
+them shows the effect of using entry times alone. For the forest, the tuned
+settings can also differ, but a pilot check shows that they do not explain
+the gain. Each scenario has 100 replications.
 
 .. TBD ...

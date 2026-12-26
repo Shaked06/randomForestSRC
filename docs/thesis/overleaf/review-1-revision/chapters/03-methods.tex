@@ -114,8 +114,10 @@ sick against mildly sick, while in the whole population many pairs are very
 sick against mildly sick. Scores for the observed subjects only need to
 compare the right subjects and pairs
 (Section~\ref{sec:package-observed}). Scores for the whole population must
-also give extra weight to the kind of subjects who were often missed, those
-who died early (Section~\ref{sec:package-population}).
+also give extra weight to the kind of subjects who were often missed. The
+scores cannot see who was very sick, only when each subject died, so they
+give extra weight to those who died early, who stand in for the very sick
+(Section~\ref{sec:package-population}).
 
 The scores are needed only to evaluate a model, not to predict with it. If
 the data being scored are not left-truncated, the original scores can be used
@@ -223,7 +225,7 @@ The \texttt{LTRCforests} package \citep{ltrcforests} already conditions the
 prediction on entry and counts the censoring weights from entry in the same
 way. It differs in one point: it divides by all $n$ subjects, including those
 who have not entered by $t$, who add zero error. Its score is then $n_t/n$
-times ours, so at early times, when few subjects have entered, any model looks
+times ours, apart from ties, so at early times, when few subjects have entered, any model looks
 almost perfect. We divide by $n_t$, the number who had entered by $t$, and
 use the values just before $\widetilde T_i$ and $L_i$ when times are tied.
 We know of no published paper that gives this estimator.
@@ -246,7 +248,9 @@ subjects), and $\widehat G_W$ is the Kaplan--Meier of the time from entry to
 censoring. If the study has a fixed end date, subjects still followed at that
 date are treated as stopped by the study end, not as censored (argument
 \texttt{admin.cutoff}). With all entry times zero, $\widehat\pi$ reduces to
-the usual probability of not yet being censored.
+the usual probability of not yet being censored. Because $\widehat\pi$ uses
+no covariates, it assumes that entry and censoring do not depend on them;
+this holds in all our simulation scenarios.
 
 \subsubsection{Concordance (C-index)}\label{sec:package-cindex-ipw}
 \citet{hartman2023} give a weighted version of $C^{\mathrm{LT}}$ (their

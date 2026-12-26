@@ -81,9 +81,7 @@ covariates.
 The forest is grown in five steps:
 \begin{enumerate}
 \item For each of the $B$ trees, draw a random subsample of the subjects. The
- package default draws 63.2\% of the subjects without replacement. This
- matches the classic bootstrap of $n$ draws with replacement, which leaves a
- given subject out with probability $(1-1/n)^n\to e^{-1}\approx0.37$. The
+ package default draws 63.2\% of the subjects without replacement. The
  subjects left out of a tree, about 37\%, are its out-of-bag (OOB) subjects.
 \item Grow a survival tree on each subsample. At each node, choose
  \texttt{mtry} candidate variables at random, and split on the variable and
@@ -113,11 +111,9 @@ with
      d_j\,\frac{Y(t_j)-d_j}{Y(t_j)-1}.
 \]
 The split with the largest $|Z|$ is chosen: the larger $|Z|$, the more the
-survival of the two daughters differs. The log-rank test is most powerful when
-the two daughters have proportional hazards. The package offers other
-criteria, for example one based on the Brier score, which may be preferred
-when censoring depends strongly on the covariates. Our extension supports the
-log-rank rule and random splitting (Section~\ref{sec:scope}).
+survival of the two daughters differs. The package offers other splitting
+rules; our extension supports the log-rank rule and random splitting
+(Section~\ref{sec:scope}).
 
 In a terminal node $h$ with distinct event times
 $t_{1,h}<\cdots<t_{J_h,h}$, event counts $d_{j,h}$ and numbers at risk

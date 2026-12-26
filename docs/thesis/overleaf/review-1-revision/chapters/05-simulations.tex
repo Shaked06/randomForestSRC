@@ -5,8 +5,10 @@ The study contains six data-generating processes (scenarios), each repeated
 replication we draw one left-truncated sample and fit Cox regression and a
 log-rank random survival forest twice on it: once with all entry times set to
 zero (\emph{entry-blind}) and once with the observed entry times
-(\emph{entry-aware}). Because both fits use the same data, the difference
-between them shows the effect of using entry times alone. The entry-blind fit
+(\emph{entry-aware}). Because both fits use the same data, for Cox the
+difference between them shows the effect of using entry times alone. For the
+forest, the settings can also differ; Section~\ref{sec:settings} shows that
+they do not explain the gain. The entry-blind fit
 uses the same people as the entry-aware fit; it only ignores when they
 entered. People who died before they could enter are missing from both. These
 four fits form the main comparison, and the quantity of interest is the
@@ -142,7 +144,7 @@ $\tau$ and the censoring rate is above the 32\% of the source paper.}
 \paragraph{Run size.}
 Each replication uses \SimTrainN{} training subjects, \SimTrees{} trees per
 forest, and \SimTestN{} test subjects. Predicted survival curves are compared
-on a grid of 100 equally spaced times per scenario, from 0 up to the 90th
+on a grid of 100 equally spaced times per scenario, up to the 90th
 percentile of the observed times $\widetilde T$ in a pilot training sample.
 
 \paragraph{Choosing the forest settings.}
