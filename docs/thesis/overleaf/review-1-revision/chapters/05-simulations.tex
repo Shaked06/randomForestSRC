@@ -138,34 +138,48 @@ $\tau$ and the censoring rate is above the 32\% of the source paper.}
 \end{table}
 
 \section{Run size and model settings}\label{sec:settings}
-Each replication uses \SimTrainN{} training subjects, \SimTrees{} trees per
-forest, and \SimTestN{} test subjects. Predicted survival curves are
-compared on a time grid of 100 equally spaced times per scenario, from 0 up to
-the 90th percentile of the observed times $\widetilde T$ in a pilot training
-sample. The forest settings were chosen in a pilot study, separately for the
-entry-blind, entry-aware and reference forests
-(Table~\ref{tab:hyperparameters}). For each scenario we drew three training
-samples, not used in the main run, and fitted each forest with every
-combination of node size in $\{6,15,30,50,80,120,200\}$ and $\mathrm{mtry}$ in
-$\{\lfloor\sqrt p\rfloor,\lceil p/3\rceil,\lceil p/2\rceil\}$, where $p$ is the
-number of covariates. We kept the combination with the lowest mean MAD
-(Section~\ref{sec:curve-accuracy}) on a test sample of 1,000 subjects. This
-uses the true survival curves, which is possible only in a simulation, so
-each forest runs at its best settings. The entry-blind forest chose the
-smallest node size, 6, in every scenario, while the entry-aware and reference
-forests chose larger nodes (15--120). With entry times, a small terminal node
-often has very few people at risk at early times, so its survival estimate is
-noisy; larger nodes reduce this noise.
 
-Within a replication, the entry-blind and entry-aware fits use the same
-training sample and the same random seed. For Cox, the only difference
-between them is the entry times. For the forest, the settings can also
-differ, so the difference between the two forests reflects both the entry
-times and the settings. The settings do not explain the improvement. In the
-pilot, fitting the entry-blind forest with the entry-aware settings made its
-MAD slightly worse in every scenario (by 0.002--0.015), so with identical
-settings the reduction in MAD was 1.2--3.4 percentage points larger. The
-reported gains are therefore, if anything, slightly conservative.
+\paragraph{Run size.}
+Each replication uses \SimTrainN{} training subjects, \SimTrees{} trees per
+forest, and \SimTestN{} test subjects. Predicted survival curves are compared
+on a grid of 100 equally spaced times per scenario, from 0 up to the 90th
+percentile of the observed times $\widetilde T$ in a pilot training sample.
+
+\paragraph{Choosing the forest settings.}
+The settings were chosen in a pilot study, separately for the entry-blind,
+entry-aware and reference forests (Table~\ref{tab:hyperparameters}). For each
+scenario:
+\begin{enumerate}
+  \item We drew three training samples, not used in the main run.
+  \item We fitted each forest with every combination of node size in
+        $\{6,15,30,50,80,120,200\}$ and $\mathrm{mtry}$ in
+        $\{\lfloor\sqrt p\rfloor,\lceil p/3\rceil,\lceil p/2\rceil\}$,
+        where $p$ is the number of covariates.
+  \item We scored each fit by its MAD (Section~\ref{sec:curve-accuracy}) on a
+        test sample of 1,000 subjects, and kept the combination with the
+        lowest mean MAD over the three samples.
+\end{enumerate}
+This uses the true survival curves, which is possible only in a simulation,
+so each forest runs at its best settings.
+
+The entry-blind forest chose the smallest node size, 6, in every scenario.
+The entry-aware and reference forests chose larger nodes (15--120). With
+entry times, a small terminal node often has very few people at risk at early
+times, so its survival estimate is noisy; larger nodes reduce this noise.
+
+\paragraph{What differs between the entry-blind and entry-aware fits.}
+Within a replication, both fits use the same training sample and the same
+random seed.
+\begin{itemize}
+  \item For Cox, the only difference is the entry times.
+  \item For the forest, the settings can also differ, so the difference
+        reflects both the entry times and the settings.
+\end{itemize}
+The settings do not explain the improvement. In the pilot, fitting the
+entry-blind forest with the entry-aware settings made its MAD slightly worse
+in every scenario (by 0.002--0.015). With identical settings, the reduction
+in MAD was 1.2--3.4 percentage points larger, so the reported gains are, if
+anything, slightly conservative.
 
 \input{tables/hyperparameters}
 

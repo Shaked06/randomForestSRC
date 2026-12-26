@@ -234,17 +234,15 @@ if (review2) {
                 "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}")),
     file.path(dest, "tables", "hyperparameters.tex"))
 
-  ## MAD and signed bias: entry-blind, entry-aware, reference (untruncated sample), and KM baselines.
+  ## MAD and signed bias: entry-blind, entry-aware and reference (untruncated sample) fits.
   xmean <- function(r, k, f) mean(r$extra[[k]][[f]])
   rows <- unlist(lapply(available, function(i) { r <- results[[i]]
-    c(lapply(c("cox", "rsf"), function(f) {
-        k0 <- paste0("p1_", f, "_lt"); kL <- paste0("p2_", f, "_lt"); kr <- paste0("ref_", f)
-        line(c(i, if (f == "cox") "Cox" else "RSF",
-               num0(c(mean(r$overall[[k0]]), mean(r$overall[[kL]]), xmean(r, kr, "overall")), 4),
-               num0(c(mean(r$bias[[k0]]), mean(r$bias[[kL]]), xmean(r, kr, "bias")), 4)))
-      }),
-      list(line(c(i, "KM", num0(c(xmean(r, "km_blind", "overall"), xmean(r, "km_aware", "overall")), 4), "--",
-                  num0(c(xmean(r, "km_blind", "bias"), xmean(r, "km_aware", "bias")), 4), "--"))))
+    lapply(c("cox", "rsf"), function(f) {
+      k0 <- paste0("p1_", f, "_lt"); kL <- paste0("p2_", f, "_lt"); kr <- paste0("ref_", f)
+      line(c(i, if (f == "cox") "Cox" else "RSF",
+             num0(c(mean(r$overall[[k0]]), mean(r$overall[[kL]]), xmean(r, kr, "overall")), 4),
+             num0(c(mean(r$bias[[k0]]), mean(r$bias[[kL]]), xmean(r, kr, "bias")), 4)))
+    })
   }))
   header2 <- c(line(c("", "", "\\multicolumn{3}{c}{MAD}", "\\multicolumn{3}{c}{Signed bias}")),
                "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}")
@@ -253,9 +251,21 @@ if (review2) {
     paste("Mean survival-curve error (MAD) and signed bias, the mean of $\\widehat S-S$ over test subjects",
           "and grid times (positive: predicted survival too high). Reference: the same model fitted on an",
           "untruncated sample of the same size with entry at zero and the same censoring rule.",
-          "KM: Kaplan--Meier without covariates, ignoring (blind) or using (aware) entry times.",
           "Replications: \\SimReplicationsText{}."),
     "tab:reference", size = "\\footnotesize", header2 = header2), file.path(dest, "tables", "reference-results.tex"))
+
+  ## Kaplan--Meier baseline without covariates, ignoring (blind) or using (aware) entry times.
+  rows <- vapply(available, function(i) { r <- results[[i]]
+    line(c(i, num0(c(xmean(r, "km_blind", "overall"), xmean(r, "km_aware", "overall")), 4),
+           num0(c(xmean(r, "km_blind", "bias"), xmean(r, "km_aware", "bias")), 4)))
+  }, character(1))
+  header2 <- c(line(c("", "\\multicolumn{2}{c}{MAD}", "\\multicolumn{2}{c}{Signed bias}")),
+               "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}")
+  writeLines(table_env("crrrr", c("Scenario", "Blind", "Aware", "Blind", "Aware"), rows,
+    paste("Kaplan--Meier curve without covariates, the same curve for every subject, computed ignoring",
+          "(blind) or using (aware) the entry times. MAD and signed bias as in Table~\\ref{tab:reference}.",
+          "Replications: \\SimReplicationsText{}."),
+    "tab:km", size = "\\footnotesize", header2 = header2), file.path(dest, "tables", "km-results.tex"))
 
   ## Best achievable scores: the true survival curves, next to the entry-aware fits.
   rows <- unlist(lapply(available, function(i) { r <- results[[i]]

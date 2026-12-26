@@ -42,14 +42,15 @@ truncation. Measured from the entry-blind error, entry-aware fitting closes
 78--99\% of the gap to the reference for Cox and 84--96\% for the forest. The
 signed bias tells the same story. The entry-blind fits predict too much
 survival in every scenario (bias 0.07--0.16), while the entry-aware Cox fits
-and Kaplan--Meier curves have almost no bias (at most 0.009 in absolute
-value). The entry-aware forest keeps a small positive bias (0.005--0.020),
+and Kaplan--Meier curves (Table~\ref{tab:km}) have almost no bias (at most
+0.009 in absolute value). The entry-aware forest keeps a small positive bias (0.005--0.020),
 larger than that of the reference forest. The remaining gap is the cost of
 truncation: the truncated sample has fewer high-risk subjects and smaller
 early risk sets (Section~\ref{sec:assumptions}), and the forest, which
 estimates each curve from a small terminal node, is affected more than Cox.
 
-The Kaplan--Meier rows show the error of a model that ignores the covariates.
+\input{tables/km-results}
+Table~\ref{tab:km} shows the error of a model that ignores the covariates.
 In Scenarios 5 and 6, the entry-aware Cox fit is no better than the
 entry-aware Kaplan--Meier curve (MAD 0.150 vs 0.149 and 0.088 vs 0.086): with
 a V-shaped effect, a linear Cox model learns almost nothing from the
