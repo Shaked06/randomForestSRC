@@ -16,22 +16,13 @@ in daughter~1. The entry-aware numbers at risk are
  \qquad
  Y_1^{\mathrm{LT}}(t_j)=\sum_{i\in\text{daughter 1}}\ind(L_i\leq t_j\leq\widetilde T_i).
 \]
-The log-rank statistic is the one of Section~2.2.2 with these counts:
-\[
- Z^{\mathrm{LT}}=\frac{\sum_{j=1}^{D}(O_j-E_j^{\mathrm{LT}})}{\sqrt{\sum_{j=1}^{D}V_j^{\mathrm{LT}}}},
-\]
-where $O_j=d_{j1}$ as before and
-\[
- E_j^{\mathrm{LT}}=d_j\frac{Y_1^{\mathrm{LT}}(t_j)}{Y^{\mathrm{LT}}(t_j)},\qquad
- V_j^{\mathrm{LT}}=\frac{Y_1^{\mathrm{LT}}(t_j)}{Y^{\mathrm{LT}}(t_j)}
- \left(1-\frac{Y_1^{\mathrm{LT}}(t_j)}{Y^{\mathrm{LT}}(t_j)}\right)
- d_j\,\frac{Y^{\mathrm{LT}}(t_j)-d_j}{Y^{\mathrm{LT}}(t_j)-1}.
-\]
-Event times with $Y^{\mathrm{LT}}(t_j)\leq1$ are left out of the variance,
-where it is not defined. The split with the largest $|Z^{\mathrm{LT}}|$ is
-chosen. The event counts and the selection rule are unchanged; only the
-numbers at risk, and through them the expected events and the variance,
-change. Without the change, a subject who enters after $t_j$ adds to
+The entry-aware log-rank statistic $Z^{\mathrm{LT}}$ is the statistic $Z$ of
+Section~2.2.2 with $Y$ and $Y_1$ replaced by $Y^{\mathrm{LT}}$ and
+$Y_1^{\mathrm{LT}}$. Event times with $Y^{\mathrm{LT}}(t_j)\leq1$ are left out
+of the variance, where it is not defined. The split with the largest
+$|Z^{\mathrm{LT}}|$ is chosen. The event counts and the selection rule are
+unchanged; only the numbers at risk, and through them the expected events and
+the variance, change. Without the change, a subject who enters after $t_j$ adds to
 $Y(t_j)$, and to $Y_1(t_j)$ if they are in daughter~1, although they cannot
 die at $t_j$. The expected events in each daughter are then computed from the
 wrong group sizes, and a different split can be chosen.
@@ -51,28 +42,23 @@ Counting subjects who have not yet entered would make each
 $Y_{j,h}$ too large, so the hazard would be too small and the predicted
 survival too high.
 
-The ensemble is formed as in Section~2.2.2. A subject is dropped down every
-tree by their covariates, and the forest averages the node estimates:
-\[
- \bar H^{\mathrm{LT}}(t\mid X)=\frac1B\sum_{b=1}^{B}\widehat H_b^{\mathrm{LT}}(t\mid X),\qquad
- \bar S^{\mathrm{LT}}(t\mid X)=\frac1B\sum_{b=1}^{B}\widehat S_b^{\mathrm{LT}}(t\mid X).
-\]
-For a subject in the training data, the same averages are taken only over the
-trees that did not use that subject (the OOB trees $\mathcal B_i$).
+The ensemble is formed as in Section~2.2.2: a subject is dropped down every
+tree by their covariates, and the forest averages the node estimates, giving
+$\bar H^{\mathrm{LT}}(t\mid X)$ and $\bar S^{\mathrm{LT}}(t\mid X)$. For a
+subject in the training data, the averages are taken only over the OOB trees
+$\mathcal B_i$.
 
-The package's predicted survival curve is $\bar S^{\mathrm{LT}}$, the average
-of the trees' Kaplan--Meier curves. It is not computed as
-$\exp\{-\bar H^{\mathrm{LT}}(t\mid X)\}$: averaging first and then
-converting gives a different curve. For example, two trees with survival
-$0.82$ and $0.37$ at some time (cumulative hazards about $0.2$ and $1.0$) give
-$(0.82+0.37)/2\approx0.59$ by averaging survival, but $e^{-0.6}\approx0.55$
-by converting the averaged hazard.
+As in the original package \citep{rfsrcpackage}, the predicted survival curve
+is $\bar S^{\mathrm{LT}}$, the average of the trees' Kaplan--Meier curves.
 
 These predictions describe survival from time zero. Entry is not needed to
 drop a subject down the trees, so a new subject needs only their covariates.
 If a prediction for a subject who has already entered at time $L$ is wanted,
-it is obtained by conditioning, $\bar S^{\mathrm{LT}}(t\mid X)/\bar
-S^{\mathrm{LT}}(L^-\mid X)$ for $t\geq L$ (Section~2.1).
+it is obtained by conditioning:
+\[
+ \frac{\bar S^{\mathrm{LT}}(t\mid X)}{\bar S^{\mathrm{LT}}(L^-\mid X)},
+ \qquad t\geq L.
+\]
 
 \section{Using the extension in the package}\label{sec:scope}
 The user supplies one entry time per row of the data:
@@ -103,7 +89,9 @@ Chapter~\ref{ch:simulations} test that.
 \section{Entry-aware prediction scores in the package}\label{sec:package-scores}
 After fitting, the package can score a forest's predictions against the
 observed outcomes. For a fitted forest these scores use the OOB predictions
-of the training subjects; for \texttt{predict()} on new data they use the
+of the training subjects. OOB means each subject is predicted only by the
+trees that did not use them for fitting, so the score works like one on
+held-out data, not like an in-sample score. For \texttt{predict()} on new data they use the
 predictions of the full forest for the new subjects. Our extension does not
 change this choice. It changes which subjects and pairs are compared, how
 predictions are conditioned on entry, and, for some scores, how subjects are
@@ -111,12 +99,9 @@ weighted. The original package has three tools for scoring survival
 predictions: concordance, the Brier score, and the time-dependent AUC. We
 extended each of them to accept entry times.
 
-These scores must be adjusted for left truncation for the same reason as the
-forest itself. The original versions treat a subject as under observation
-before they entered. A subject who entered at year 5 is then counted as
-``alive at year 3'' and compared with those who died at year 3, although we
-know they were alive only because they survived long enough to enter. This
-makes the model look better than it is.
+These scores must be adjusted for the same reason as the forest itself: the
+original versions count a subject as under observation before they entered,
+which makes the model look better than it is.
 
 With left truncation, a score can answer two different questions. Suppose 100
 people have a disease, 30 of them very sick and 70 mildly sick, and 27 of the
@@ -251,7 +236,9 @@ probability that a subject from the population has entered by $t$ and is not
 yet censored at $t$. For example, if $\pi(t)=0.1$, only one in ten subjects
 who die at $t$ is seen, so each one seen counts for ten. The probability is
 estimated as
-$\widehat\pi(t)=\sum_{i:L_i\leq t}v_i\,\widehat G_W(t-L_i)\big/\sum_i v_i$,
+\[
+\widehat\pi(t)=\frac{\sum_{i:L_i\leq t}v_i\,\widehat G_W(t-L_i)}{\sum_i v_i},
+\]
 where $v_i=1/\widehat S_{\mathrm{KM}}(L_i^-)$ are the weights of
 \citet{wang1991} that recover the population's entry distribution
 ($\widehat S_{\mathrm{KM}}$ is the entry-aware Kaplan--Meier of all

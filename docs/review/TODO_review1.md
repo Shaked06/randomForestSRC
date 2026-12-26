@@ -317,3 +317,5 @@ One new set of replications with all changes together, then update tables, figur
 - [x] Competing risks: dropped for now (PDF #1, Comments #9).
 - [x] Each replication draws new training and test data (Comments #7):
       already true, `sim_engine.R:322-338`.
+
+- [ ] (2026-12-25) Upstream bug, not ours: get.rmst() in R/utilities_survival.R (~line 198) has the OOB check reversed: it uses in-bag survival when OOB exists. Comment says "use OOB values if available". Consider reporting upstream.

@@ -32,10 +32,8 @@ circle) to the entry-aware mean (filled dot); the faint bars show the middle
 \label{fig:mad}
 \end{figure}
 
-The reason is the risk-set denominator. When subjects who have not yet entered
-are counted at risk, each hazard increment is too small, and the predicted
-survival curve is too high. Supplying entry times removes these subjects, which
-mainly corrects the \emph{level} of the curve.
+As expected (Section~\ref{sec:node}), removing subjects who have not yet
+entered from the risk sets mainly corrects the \emph{level} of the curve.
 
 \input{tables/reference-results}
 Table~\ref{tab:reference} shows how close the entry-aware fits come to the
@@ -154,7 +152,8 @@ This section checks the package's own scores
 truncated training sample. They are not our main evaluation
 (Chapter~\ref{ch:evaluation}), but they show whether the scores a user sees
 after fitting point in the same direction. For the forest the scores use OOB
-predictions. Cox regression has no OOB predictions, so it is scored on the
+predictions: each subject is predicted only by the trees that did not use
+them, so these scores work like scores on held-out data. Cox regression has no OOB predictions, so it is scored on the
 same data it was fitted on, which makes its scores somewhat optimistic. The
 scores fall into two groups: those that describe the observed subjects, who
 survived long enough to enter the study, and those that describe the whole
