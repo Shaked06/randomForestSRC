@@ -40,7 +40,8 @@ pair with different event times can be compared:
  \frac{\sum_{i\neq j}\ind(T_i<T_j)\,\ind(\widehat M_i>\widehat M_j)}
       {\sum_{i\neq j}\ind(T_i<T_j)}.
 \end{equation}
-Pairs with tied risk scores count as one half. We report the error $1-C$.
+Pairs with tied risk scores count as one half. Higher $C$ is better: $C=1$
+means every pair is ordered correctly, and $C=0.5$ is no better than chance.
 
 \section{Brier score and integrated Brier score}\label{sec:brier}
 The Brier score at time $t$ is the mean squared difference between the
@@ -73,7 +74,8 @@ It is averaged over the grid times at which it is defined,
  \overline{\mathrm{AUC}}=\frac{1}{t_{\max}-t_{\min}}
  \int_{t_{\min}}^{t_{\max}}\mathrm{AUC}(t)\,dt,
 \end{equation}
-computed by the trapezoidal rule. We report the error $1-\overline{\mathrm{AUC}}$.
+computed by the trapezoidal rule. As for $C$, higher is better, and $0.5$ is no
+better than chance.
 
 \section{Calibration}\label{sec:calibration}
 Concordance and AUC check only the order of the predictions; calibration

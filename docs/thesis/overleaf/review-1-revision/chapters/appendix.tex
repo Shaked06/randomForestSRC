@@ -1,2 +1,46 @@
 \chapter{Implementation Details and Supplementary Results}\label{app:code}
 TBD
+
+\section{The true models}\label{app:true-models}
+Figure~\ref{fig:true-models} shows the true model of each scenario; no fitted
+model is involved. Each row is one scenario:
+\begin{itemize}
+  \item \emph{Left:} the true survival curves of a high-risk, a typical and a
+        low-risk subject (the 10th, 50th and 90th percentiles of
+        $S(t^*\mid X)$ in a sample of 5,000 from the population), with 40
+        other subjects in grey. The dashed line marks $t^*$.
+  \item \emph{Middle:} the hazard ratio of the high-risk to the low-risk
+        subject over time. A flat line means that proportional hazards hold.
+  \item \emph{Right:} the true log cumulative hazard at $t^*$,
+        $\log\Lambda(t^*\mid X)$, against its best linear fit in $X$
+        (least squares over the same sample). Points on the diagonal, with
+        $R^2=1$, mean that the effect of $X$ is linear.
+\end{itemize}
+A linear Cox model is correct only when both hold. This is the case in
+Scenarios 1 and 3. In Scenario~4 proportional hazards hold, but the effect is
+not linear ($R^2=0.20$). In Scenario~2 the hazard ratio grows over time, and
+the grey curves cross, so no single risk number orders every pair of subjects
+correctly (Section~\ref{sec:test-scores}). In Scenarios 5 and 6 neither
+holds: the effect is V-shaped, so a linear function of $X$ explains almost
+nothing ($R^2\approx0$). This is why entry-aware Cox predicts almost the same
+survival for every group there (Figure~\ref{fig:calibration}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/true-models.png}
+\caption{The true model of each scenario. Left: true survival curves.
+Middle: hazard ratio of the high- to the low-risk subject (log scale; flat
+means proportional hazards). Right: true log cumulative hazard at $t^*$
+against its best linear fit in $X$ (on the diagonal means a linear effect).}
+\label{fig:true-models}
+\end{figure}
+
+\section{Supplementary tables}\label{app:tables}
+These tables give the numbers behind Figures~\ref{fig:mad} and~\ref{fig:outcome},
+with the Monte Carlo standard error of each gain.
+
+\input{tables/mad-results}
+\input{tables/calibration-results}
+\input{tables/brier-results}
+\input{tables/auc-results}
+\input{tables/concordance-results}

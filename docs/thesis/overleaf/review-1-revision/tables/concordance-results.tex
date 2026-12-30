@@ -2,24 +2,24 @@
 \begin{table}[H]
 \centering\small
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{clrrrr}
+\begin{tabular}{clrrr}
 \toprule
-Scenario & Model & Entry-blind & Entry-aware & Gain (MCSE) & Reduction \\
+Scenario & Model & Entry-blind & Entry-aware & Gain (MCSE) \\
 \midrule
-1 & Cox & 0.4269 & 0.4270 & -0.00008 (0.00004) & -0.0\% \\
-1 & RSF & 0.4392 & 0.4318 & 0.00738 (0.00038) & 1.7\% \\
-2 & Cox & 0.2534 & 0.2535 & -0.00004 (0.00001) & -0.0\% \\
-2 & RSF & 0.2313 & 0.2304 & 0.00094 (0.00013) & 0.4\% \\
-3 & Cox & 0.2993 & 0.2994 & -0.00009 (0.00003) & -0.0\% \\
-3 & RSF & 0.3047 & 0.3001 & 0.00457 (0.00013) & 1.5\% \\
-4 & Cox & 0.4488 & 0.4489 & -0.00010 (0.00008) & -0.0\% \\
-4 & RSF & 0.4025 & 0.3969 & 0.00555 (0.00030) & 1.4\% \\
-5 & Cox & 0.4993 & 0.4994 & -0.00006 (0.00019) & -0.0\% \\
-5 & RSF & 0.3337 & 0.3273 & 0.00641 (0.00029) & 1.9\% \\
-6 & Cox & 0.5004 & 0.5008 & -0.00037 (0.00027) & -0.1\% \\
-6 & RSF & 0.4215 & 0.4089 & 0.01257 (0.00051) & 3.0\% \\
+1 & Cox & 0.5731 & 0.5730 & -0.00008 (0.00004) \\
+1 & RSF & 0.5608 & 0.5682 & 0.00738 (0.00038) \\
+2 & Cox & 0.7466 & 0.7465 & -0.00004 (0.00001) \\
+2 & RSF & 0.7687 & 0.7696 & 0.00094 (0.00013) \\
+3 & Cox & 0.7007 & 0.7006 & -0.00009 (0.00003) \\
+3 & RSF & 0.6953 & 0.6999 & 0.00457 (0.00013) \\
+4 & Cox & 0.5512 & 0.5511 & -0.00010 (0.00008) \\
+4 & RSF & 0.5975 & 0.6031 & 0.00555 (0.00030) \\
+5 & Cox & 0.5007 & 0.5006 & -0.00006 (0.00019) \\
+5 & RSF & 0.6663 & 0.6727 & 0.00641 (0.00029) \\
+6 & Cox & 0.4996 & 0.4992 & -0.00037 (0.00027) \\
+6 & RSF & 0.5785 & 0.5911 & 0.01257 (0.00051) \\
 \bottomrule
 \end{tabular}
-\caption{Concordance error $1-C$ on the test sample, with the mortality risk score. Gain is the mean paired difference, entry-blind minus entry-aware error; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}.}
+\caption{Concordance $C$ on the test sample, with the mortality risk score (higher is better). Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}.}
 \label{tab:concordance}
 \end{table}

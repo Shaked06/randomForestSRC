@@ -20,16 +20,14 @@ coefficients was $6.7\times10^{-14}$, which is rounding error.
 
 \section{Survival-curve accuracy}
 Entry-aware fitting lowered the mean curve error (MAD) for both models in all
-six scenarios (Table~\ref{tab:mad} and Figure~\ref{fig:mad}). The reduction
+six scenarios (Figure~\ref{fig:mad}; Table~\ref{tab:mad} in Appendix~\ref{app:tables}). The reduction
 was 17.3--91.4\% for Cox and 35.0--77.4\% for RSF, and the entry-aware
 error was lower in every replication.
 
-Table~\ref{tab:mad} also shows that the two entry-aware fits behave
+Figure~\ref{fig:mad} also shows that the two entry-aware fits behave
 as their assumptions predict. Cox regression has the lower MAD where its
 linear proportional-hazards form is correct (Scenarios 1 and 3), and the forest
 where it is not (Scenarios 2, 4, 5 and 6; Table~\ref{tab:dgp}).
-
-\input{tables/mad-results}
 
 \begin{figure}[H]
 \centering
@@ -43,12 +41,14 @@ circle) to the entry-aware mean (filled dot); the faint bars show the middle
 As expected (Section~\ref{sec:node}), removing subjects who have not yet
 entered from the risk sets mainly corrects the \emph{level} of the curve.
 
-Table~\ref{tab:reference} compares the entry-aware fits with reference fits
-on a sample of the same size without truncation. Measured from the entry-blind error, entry-aware fitting closes
+Table~\ref{tab:reference} puts all the fits side by side: a Kaplan--Meier
+curve that ignores the covariates, and Cox and the forest, each entry-blind,
+entry-aware, and fitted to a reference sample of the same size without
+truncation. Measured from the entry-blind error, entry-aware fitting closes
 78--99\% of the gap to the reference for Cox and 84--96\% for the forest. The
 signed bias tells the same story. The entry-blind fits predict too much
 survival in every scenario (bias 0.07--0.16), while the entry-aware Cox fits
-and Kaplan--Meier curves (Table~\ref{tab:km}) have almost no bias (at most
+and Kaplan--Meier curves have almost no bias (at most
 0.009 in absolute value). The entry-aware forest keeps a small positive bias (0.005--0.020),
 larger than that of the reference forest. The remaining gap is the cost of
 truncation: the truncated sample has fewer high-risk subjects and smaller
@@ -57,23 +57,22 @@ estimates each curve from a small terminal node, is affected more than Cox.
 
 \input{tables/reference-results}
 
-Table~\ref{tab:km} shows the error of a model that ignores the covariates.
-In Scenarios 5 and 6, the entry-aware Cox fit is no better than the
+The Kaplan--Meier columns show the error of a model that ignores the
+covariates. In Scenarios 5 and 6, the entry-aware Cox fit is no better than the
 entry-aware Kaplan--Meier curve (MAD 0.150 vs 0.149 and 0.088 vs 0.086): with
 a V-shaped effect, a linear Cox model learns almost nothing from the
 covariates.
 
-\input{tables/km-results}
-
 \section{Calibration}
 Calibration error at $t^*$ shows the same pattern as MAD
-(Table~\ref{tab:calibration}): the reduction was 76.5--85.9\% for Cox and
-72.2--82.1\% for RSF. Figure~\ref{fig:calibration} shows the calibration of the
-better entry-aware model of each scenario (Cox in Scenarios 1 and 3, the
-forest otherwise). Entry-blind
-fits predict survival that is too high in every group, and entry-aware fits
-move the points close to the diagonal. For Cox in Scenarios 1 and 3, and for the forest in
-Scenario~2, the entry-aware points lie almost on the diagonal. In Scenarios 4--6 the
+(Figure~\ref{fig:outcome} in Section~\ref{sec:test-scores}; Table~\ref{tab:calibration}
+in Appendix~\ref{app:tables}): the reduction was 76.5--85.9\% for Cox and
+72.2--82.1\% for RSF. Figure~\ref{fig:calibration} shows the calibration of both
+models in every scenario. Entry-blind fits predict survival that is too high
+in every group, and entry-aware fits move the points close to the diagonal.
+In Scenarios 1 and 3 both entry-aware fits lie almost on the diagonal. In
+Scenario~2 the forest does too, while entry-aware Cox predicts slightly too
+little survival. In Scenarios 4--6 the
 entry-aware forest also lies close to the diagonal, but its predictions are
 slightly pulled toward the middle: the highest-risk groups are predicted to
 survive a little too well and the lowest-risk groups a little too poorly.
@@ -81,70 +80,60 @@ Forests average the outcomes of similar subjects, which shrinks extreme
 predictions, and the larger terminal nodes chosen for the entry-aware forest
 (Table~\ref{tab:hyperparameters}) add to this. High-risk subjects are also
 rare in the truncated training sample (Section~\ref{sec:assumptions}), so the
-forest has few of them to learn from. The
-losing model is not shown. In Scenarios 5 and 6, entry-aware Cox predicts
+forest has few of them to learn from. In Scenarios 5 and 6, entry-aware Cox predicts
 close to the right overall level, but almost the same value for every group,
 because its linear form separates subjects poorly there; Scenario~4 shows a
 milder form of this.
 
-\input{tables/calibration-results}
-
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/calibration-plot.png}
-\caption{Calibration at $t^*$ on the test sample for the better entry-aware
-model of each scenario. Each point is one of ten risk groups: mean predicted survival
+\caption{Calibration at $t^*$ on the test sample for both models, entry-blind
+(open points, dashed) and entry-aware (filled points, solid). Each point is one of ten risk groups: mean predicted survival
 against the share of test subjects still alive at $t^*$, averaged over
 replications. The thick grey line is perfect calibration.}
 \label{fig:calibration}
 \end{figure}
 
-\section{Brier score, AUC, and concordance}
+\section{Brier score, AUC, and concordance}\label{sec:test-scores}
 The integrated Brier score fell in all six scenarios for both models, by
-9.7--13.1\% for Cox and 7.6--12.4\% for RSF (Table~\ref{tab:brier}). This is a
+9.7--13.1\% for Cox and 7.6--12.4\% for RSF (Figure~\ref{fig:outcome};
+Table~\ref{tab:brier} in Appendix~\ref{app:tables}). This is a
 smaller gain than for MAD. The Brier score depends on two things: whether the
 predicted survival has the right level, and whether subjects are ranked in
 the right order. Entry times mainly correct the level, so the Brier score
 improves, but by less.
 
-\input{tables/brier-results}
-
-AUC and concordance depend only on the ranking (Tables~\ref{tab:auc}
-and~\ref{tab:concordance}). If a fit lowers every predicted survival
-probability but keeps the same order of subjects, these measures do not
-change. We therefore expect entry times to change them little. This is what
-happens for Cox: its AUC and concordance error changed by at most 0.1\% in
-every scenario, because using entry times changes $\widehat\beta$ only
-slightly and Cox ranks subjects by $\widehat\beta^\top X_i$.
-
-\input{tables/auc-results}
-\input{tables/concordance-results}
-
-For the forest, the ranking improved a little: AUC error fell by 1.9--9.4\%
-and concordance error by 0.4--3.0\% in every scenario. Two things contribute,
-and this design cannot separate them. With entry times the forest grows
-different trees, and the entry-aware forest uses larger terminal nodes
-(Section~\ref{sec:settings}), which give less noisy risk scores.
-Figure~\ref{fig:outcome} shows all four test-sample measures.
-
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/outcome-boxplots.png}
-\caption{Outcome measures on the test sample. Top: calibration error and
-integrated Brier score (log scale); each line goes from the entry-blind mean
-(open circle) to the entry-aware mean (filled dot), and the faint bars show
-the middle 95\% of replications. Bottom: AUC and concordance, where the two
-means nearly coincide; each dot is the mean gain (entry-blind minus
-entry-aware error, positive favors entry-aware) with $\pm2$ Monte Carlo
-standard errors.}
+\caption{Outcome measures on the test sample. Each line goes from the
+entry-blind mean (open circle) to the entry-aware mean (filled dot); the faint
+bars show the middle 95\% of replications. Top: calibration error and
+integrated Brier score (log scale), lower is better. Bottom: AUC and
+concordance, higher is better; for Cox the two means nearly coincide.}
 \label{fig:outcome}
 \end{figure}
+
+AUC and concordance depend only on the ranking (Figure~\ref{fig:outcome};
+Tables~\ref{tab:auc} and~\ref{tab:concordance} in Appendix~\ref{app:tables}). If a fit lowers every predicted survival
+probability but keeps the same order of subjects, these measures do not
+change. We therefore expect entry times to change them little. This is what
+happens for Cox: its AUC and concordance changed by less than 0.001 in
+every scenario, because using entry times changes $\widehat\beta$ only
+slightly and Cox ranks subjects by $\widehat\beta^\top X_i$.
+
+For the forest, the ranking improved a little: AUC rose by 0.002--0.034
+and concordance by 0.001--0.013 in every scenario. Two things contribute,
+and this design cannot separate them. With entry times the forest grows
+different trees, and the entry-aware forest uses larger terminal nodes
+(Section~\ref{sec:settings}), which give less noisy risk scores.
 
 Table~\ref{tab:true-model} adds the scores of the true survival curves, the
 best a model can reach. The better entry-aware model comes close
 in most scenarios: in Scenario~3, for example, Cox has an integrated Brier
 score of 0.380 against 0.378 for the true curves. In Scenario~2 the forest has
-a lower concordance error than the true curves (0.230 against 0.258). The
+a higher concordance than the true curves (0.770 against 0.742). The
 true curves cross, so no single risk number, here the sum of the cumulative
 hazard (Section~\ref{sec:concordance}), orders every pair correctly. The
 Brier score and AUC compare the curves at each time, and on both the true
@@ -169,20 +158,20 @@ population.
 Table~\ref{tab:package-scores-observed} gives the unweighted concordance and
 the integrated Brier score. The integrated Brier score fell in every scenario
 where it is valid (all but Scenarios~4 and~5, see the table note), by
-3.3--7.0\% for Cox and 2.4--6.7\% for RSF. Concordance error barely changed
-for Cox (at most 0.3\%) and fell by 1.3--2.4\% for RSF in five of the six
+3.3--7.0\% for Cox and 2.4--6.7\% for RSF. Concordance barely changed
+for Cox (at most 0.002) and rose by 0.005--0.011 for RSF in five of the six
 scenarios. These scores describe the observed subjects and can differ from the
-test-sample results: in Scenario~2, RSF concordance error rose in all 100
-replications on the training data but fell on the test sample.
+test-sample results: in Scenario~2, RSF concordance fell in all 100
+replications on the training data but rose on the test sample.
 
 \input{tables/package-scores-observed}
 
 \subsection{Scores for the whole population}
 Table~\ref{tab:package-scores-population} gives the weighted concordance and
-the AUC, which describe the whole population. The AUC error did not change for
-Cox (at most 0.2\%) and fell by 0.7--8.6\% for RSF. The weighted concordance
-error changed by at most 0.5\% for Cox and fell by 1.4--2.6\% for RSF in five
-of the six scenarios; in Scenario~2 it again rose, in all 100 replications.
+the AUC, which describe the whole population. The AUC did not change for
+Cox (at most 0.002) and rose by 0.001--0.035 for RSF. The weighted concordance
+changed by at most 0.003 for Cox and rose by 0.005--0.012 for RSF in five
+of the six scenarios; in Scenario~2 it again fell, in all 100 replications.
 The weighted and unweighted concordance differ little here (at most 0.008), so
 in these simulations the choice between the two groups does not change the
 conclusions.

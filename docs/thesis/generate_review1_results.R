@@ -55,14 +55,23 @@ line <- function(cells) paste0(paste(cells, collapse = " & "), " \\\\")
 num <- function(x, d) formatC(x, format = "f", digits = d)
 pct <- function(x) paste0(num(x, 1), "\\%")
 
-## Paired statistics for one family on one result field.
+## Concordance and AUC are stored as errors (1 - C, 1 - AUC) but reported as
+## C and AUC, where higher is better.
+higher_better <- function(field) grepl("^(cindex|auc)", field)
+as_score <- function(x, field) if (higher_better(field)) 1 - x else x
+
+## Paired statistics for one family on one result field. The gain is the
+## improvement from entry times: the drop in an error, or the rise in C or AUC,
+## so positive values always favor entry-aware fitting. Reduction (percent of
+## the entry-blind error) is given for errors only.
 stats <- function(r, field, family) {
-  e0 <- r[[field]][[paste0("p1_", family, "_lt")]]
-  eL <- r[[field]][[paste0("p2_", family, "_lt")]]
+  e0 <- as_score(r[[field]][[paste0("p1_", family, "_lt")]], field)
+  eL <- as_score(r[[field]][[paste0("p2_", family, "_lt")]], field)
   stopifnot(all(is.finite(c(e0, eL))))
-  dd <- e0 - eL
+  dd <- if (higher_better(field)) eL - e0 else e0 - eL
   c(blind = mean(e0), aware = mean(eL), gain = mean(dd),
-    mcse = sd(dd) / sqrt(length(dd)), reduction = 100 * mean(dd) / mean(e0),
+    mcse = sd(dd) / sqrt(length(dd)),
+    reduction = if (higher_better(field)) NA else 100 * mean(dd) / mean(e0),
     improved = sum(dd > 0), n = length(dd))
 }
 gain_cell <- function(s, d) paste0(num(s[["gain"]], d), " (", num(s[["mcse"]], d), ")")
@@ -76,9 +85,9 @@ table_env <- function(colspec, header, rows, caption, label, size = "\\small",
     "\\midrule", rows, "\\bottomrule", "\\end{tabular}",
     paste0("\\caption{", caption, "}"), paste0("\\label{", label, "}"), "\\end{table}")
 }
-COMMON <- paste("Gain is the mean paired difference, entry-blind minus entry-aware error;",
-                "positive values favor entry-aware fitting. Monte Carlo standard errors",
-                "in parentheses. Replications: \\SimReplicationsText{}.")
+COMMON <- paste("Gain is the mean paired improvement from using entry times: the drop in an error,",
+                "or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo",
+                "standard errors in parentheses. Replications: \\SimReplicationsText{}.")
 
 ## ---- MAD ----
 rows <- unlist(lapply(available, function(i) lapply(c("cox", "rsf"), function(f) {
@@ -132,50 +141,59 @@ versioned_table <- function(fields, version_names, file, caption, label, d = 4, 
   header2 <- c(line(c("", "", paste0("\\multicolumn{2}{c}{", version_names, "}"))),
                paste(vapply(seq_len(k), function(j)
                  sprintf("\\cmidrule(lr){%d-%d}", 2 * j + 1, 2 * j + 2), ""), collapse = ""))
-  header <- c("Scenario", "Model", rep(c("Error", "Gain (MCSE)"), k))
+  header <- c("Scenario", "Model", rep(c("Mean", "Gain (MCSE)"), k))
   writeLines(table_env(paste0("cl", strrep("rr", k)), header, rows,
                        paste(caption, COMMON), label, size = "\\footnotesize",
                        header2 = header2),
              file.path(dest, "tables", file))
 }
 ## Main results: untruncated test sample.
+## Errors get a Reduction column (percent of the entry-blind error); C and AUC
+## do not, since a percent change of a score near 0.5-0.9 is not meaningful.
 simple_table <- function(field, file, caption, label, d = 4, gd = d + 1) {
+  hb <- higher_better(field)
   rows <- unlist(lapply(available, function(i) lapply(c("cox", "rsf"), function(f) {
     s <- stats(results[[i]], field, f)
     line(c(i, if (f == "cox") "Cox" else "RSF", num(s[c("blind", "aware")], d),
-           gain_cell(s, gd), pct(s[["reduction"]])))
+           gain_cell(s, gd), if (!hb) pct(s[["reduction"]])))
   })))
-  writeLines(table_env("clrrrr", c("Scenario", "Model", "Entry-blind", "Entry-aware",
-                                   "Gain (MCSE)", "Reduction"), rows,
-                       paste(caption, COMMON), label),
+  writeLines(table_env(if (hb) "clrrr" else "clrrrr",
+                       c("Scenario", "Model", "Entry-blind", "Entry-aware", "Gain (MCSE)",
+                         if (!hb) "Reduction"), rows,
+                       paste(c(caption, COMMON,
+                               if (!hb) "Reduction is the gain divided by the mean entry-blind error."),
+                             collapse = " "),
+                       label),
              file.path(dest, "tables", file))
 }
 simple_table("cindex_B", "concordance-results.tex",
-  "Concordance error $1-C$ on the test sample, with the mortality risk score.",
+  "Concordance $C$ on the test sample, with the mortality risk score (higher is better).",
   "tab:concordance")
 simple_table("brier_B", "brier-results.tex",
-  "Integrated Brier score (IBS) on the test sample. The integration horizon differs between scenarios.",
+  "Integrated Brier score (IBS) on the test sample (lower is better). The integration horizon differs between scenarios.",
   "tab:brier", d = 3)
 simple_table("auc_B", "auc-results.tex",
-  "Time-averaged AUC error $1-\\overline{\\mathrm{AUC}}$ on the test sample.",
+  "Time-averaged AUC $\\overline{\\mathrm{AUC}}$ on the test sample (higher is better).",
   "tab:auc")
 simple_table("calib_B", "calibration-results.tex",
-  "Calibration error $\\mathrm{CE}(t^*)$ on the test sample, with ten groups, at the population median event time $t^*$.",
+  "Calibration error $\\mathrm{CE}(t^*)$ on the test sample (lower is better), with ten groups, at the population median event time $t^*$.",
   "tab:calibration", gd = 4)
 
 ## Package check: entry-aware scores on the truncated training data.
-versioned_table(c("cindex", "brier"), c("Concordance error", "IBS"),
+versioned_table(c("cindex", "brier"), c("Concordance $C$", "IBS"),
   "package-scores-observed.tex",
   paste("Entry-aware scores that describe the observed subjects, computed on the truncated training data",
-        "(Section~\\ref{sec:package-scores}): OOB for RSF, in-sample for Cox. Error is the mean score.",
+        "(Section~\\ref{sec:package-scores}): OOB for RSF, in-sample for Cox. Mean is the mean score",
+        "over replications; higher is better for $C$, lower for the IBS.",
         "Concordance is unweighted and uses all events. The Brier censoring weights assume that the",
         "chance of being censored depends only on the time $t$, not on the time since entry. This fails",
         "in Scenarios 4 and 5, where the follow-up length is uniform, so their IBS is not shown."),
   "tab:package-scores-observed", d = c(5, 4), omit = list(brier = 4:5))
-versioned_table(c("cindex_C_win", "auc_C_win"), c("Concordance error", "AUC error"),
+versioned_table(c("cindex_C_win", "auc_C_win"), c("Concordance $C$", "AUC"),
   "package-scores-population.tex",
   paste("Entry-aware scores that describe the whole population, computed on the truncated training data",
-        "(Section~\\ref{sec:package-scores}): OOB for RSF, in-sample for Cox. Error is the mean score.",
+        "(Section~\\ref{sec:package-scores}): OOB for RSF, in-sample for Cox. Mean is the mean score",
+        "over replications; higher is better.",
         "Concordance is weighted as in Hartman et al.\\ and the AUC as in Li et al.; both use the times",
         "between the 10th and 90th percentiles of the observed event times."),
   "tab:package-scores-population", d = c(5, 5))
@@ -183,8 +201,7 @@ unlink(file.path(dest, "tables", "package-scores.tex"))
 unlink(file.path(dest, "tables", "ipw-check.tex"))
 
 ## ---- percentage reductions (MAD and version B) ----
-red_fields <- c(overall = "MAD", cindex_B = "Concordance", brier_B = "IBS",
-                auc_B = "AUC", calib_B = "Calibration")
+red_fields <- c(overall = "MAD", brier_B = "IBS", calib_B = "Calibration")
 rows <- vapply(available, function(i) line(c(i, unlist(lapply(names(red_fields), function(fl)
   vapply(c("cox", "rsf"), function(f) pct(stats(results[[i]], fl, f)[["reduction"]]), ""))))),
   character(1))
@@ -192,9 +209,7 @@ writeLines(table_env(paste0("c", strrep("rr", length(red_fields))),
   c("Scenario", rep(c("Cox", "RSF"), length(red_fields))), rows,
   paste("Percentage reduction in mean error after supplying entry times,",
         "$100(\\overline E^{0}-\\overline E^{\\mathrm{LT}})/\\overline E^{0}$.",
-        "MAD uses the true curves; the other metrics use the test sample.",
-        "Concordance and AUC use the errors $1-C$ and $1-\\overline{\\mathrm{AUC}}$;",
-        "these are relative changes, not percentage points."),
+        "MAD uses the true curves; the other metrics use the test sample."),
   "tab:metric-reductions", size = "\\footnotesize",
   header2 = c(line(c("", paste0("\\multicolumn{2}{c}{", red_fields, "}"))),
               paste(sprintf("\\cmidrule(lr){%d-%d}", 2 * seq_along(red_fields),
@@ -239,49 +254,46 @@ if (review2) {
                 "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}")),
     file.path(dest, "tables", "hyperparameters.tex"))
 
-  ## MAD and signed bias: entry-blind, entry-aware and reference (untruncated sample) fits.
+  ## One table to compare every fit: Kaplan--Meier (no covariates), Cox and
+  ## RSF, entry-blind, entry-aware and reference (untruncated sample; none for
+  ## KM). Two blocks: MAD, then signed bias.
   xmean <- function(r, k, f) mean(r$extra[[k]][[f]])
-  rows <- unlist(lapply(available, function(i) { r <- results[[i]]
-    lapply(c("cox", "rsf"), function(f) {
-      k0 <- paste0("p1_", f, "_lt"); kL <- paste0("p2_", f, "_lt"); kr <- paste0("ref_", f)
-      line(c(i, if (f == "cox") "Cox" else "RSF",
-             num0(c(mean(r$overall[[k0]]), mean(r$overall[[kL]]), xmean(r, kr, "overall")), 4),
-             num0(c(mean(r$bias[[k0]]), mean(r$bias[[kL]]), xmean(r, kr, "bias")), 4)))
-    })
-  }))
-  header2 <- c(line(c("", "", "\\multicolumn{3}{c}{MAD}", "\\multicolumn{3}{c}{Signed bias}")),
-               "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}")
-  writeLines(table_env("clrrrrrr", c("Scenario", "Model", "Blind", "Aware", "Reference",
-                                     "Blind", "Aware", "Reference"), rows,
-    paste("Mean survival-curve error (MAD) and signed bias, the mean of $\\widehat S-S$ over test subjects",
-          "and grid times (positive: predicted survival too high). Reference: the same model fitted on an",
-          "untruncated sample of the same size with entry at zero and the same censoring rule.",
+  fit_row <- function(r, f) {
+    m <- function(k) if (k %in% names(r[[f]])) mean(r[[f]][[k]]) else xmean(r, k, f)
+    c(m("km_blind"), m("km_aware"), m("p1_cox_lt"), m("p2_cox_lt"), m("ref_cox"),
+      m("p1_rsf_lt"), m("p2_rsf_lt"), m("ref_rsf"))
+  }
+  block <- function(f, title) c(paste0("\\multicolumn{9}{l}{\\emph{", title, "}}\\\\"),
+    vapply(available, function(i) line(c(i, num0(fit_row(results[[i]], f), 3))), character(1)))
+  header2 <- c(line(c("", "\\multicolumn{2}{c}{Kaplan--Meier}", "\\multicolumn{3}{c}{Cox}",
+                      "\\multicolumn{3}{c}{RSF}")),
+               "\\cmidrule(lr){2-3}\\cmidrule(lr){4-6}\\cmidrule(lr){7-9}")
+  writeLines(table_env("crrrrrrrr", c("Scenario", "Blind", "Aware", "Blind", "Aware", "Ref.",
+                                      "Blind", "Aware", "Ref."),
+    c(block("overall", "MAD (lower is better)"), "\\midrule",
+      block("bias", "Signed bias (near 0 is better; positive: predicted survival too high)")),
+    paste("Mean survival-curve error (MAD) and signed bias, the mean of $\\widehat S-S$ over test",
+          "subjects and grid times, for every fit. Kaplan--Meier uses no covariates and gives the same",
+          "curve for every subject. Ref.\\ (reference): the same model fitted on an untruncated sample of",
+          "the same size with entry at zero and the same censoring rule.",
           "Replications: \\SimReplicationsText{}."),
-    "tab:reference", size = "\\footnotesize", header2 = header2), file.path(dest, "tables", "reference-results.tex"))
-
-  ## Kaplan--Meier baseline without covariates, ignoring (blind) or using (aware) entry times.
-  rows <- vapply(available, function(i) { r <- results[[i]]
-    line(c(i, num0(c(xmean(r, "km_blind", "overall"), xmean(r, "km_aware", "overall")), 4),
-           num0(c(xmean(r, "km_blind", "bias"), xmean(r, "km_aware", "bias")), 4)))
-  }, character(1))
-  header2 <- c(line(c("", "\\multicolumn{2}{c}{MAD}", "\\multicolumn{2}{c}{Signed bias}")),
-               "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}")
-  writeLines(table_env("crrrr", c("Scenario", "Blind", "Aware", "Blind", "Aware"), rows,
-    paste("Kaplan--Meier curve without covariates, the same curve for every subject, computed ignoring",
-          "(blind) or using (aware) the entry times. MAD and signed bias as in Table~\\ref{tab:reference}.",
-          "Replications: \\SimReplicationsText{}."),
-    "tab:km", size = "\\footnotesize", header2 = header2), file.path(dest, "tables", "km-results.tex"))
+    "tab:reference", size = "\\footnotesize", header2 = header2),
+    file.path(dest, "tables", "reference-results.tex"))
+  unlink(file.path(dest, "tables", "km-results.tex"))
 
   ## Best achievable scores: the true survival curves, next to the entry-aware fits.
   rows <- unlist(lapply(available, function(i) { r <- results[[i]]
     lapply(c("truth", "cox", "rsf"), function(m) {
-      g <- function(f) if (m == "truth") xmean(r, "truth", f) else mean(r[[f]][[paste0("p2_", m, "_lt")]])
+      g <- function(f) as_score(if (m == "truth") xmean(r, "truth", f)
+                                else mean(r[[f]][[paste0("p2_", m, "_lt")]]), f)
       line(c(i, c(truth = "True model", cox = "Cox (aware)", rsf = "RSF (aware)")[[m]],
              num0(c(g("brier_B"), g("auc_B"), g("cindex_B"), g("calib_B")), 4)))
     }) }))
-  writeLines(table_env("clrrrr", c("Scenario", "Predictions", "IBS", "AUC error", "Concordance error",
+  writeLines(table_env("clrrrr", c("Scenario", "Predictions", "IBS", "AUC", "Concordance $C$",
                                    "Calibration error"), rows,
-    paste("Test-sample scores of the true survival curves and of the entry-aware fits. The true curves give the best IBS, AUC and calibration in every scenario; for concordance, see the text.",
+    paste("Test-sample scores of the true survival curves and of the entry-aware fits. Lower is better",
+          "for the IBS and the calibration error, higher for AUC and $C$. The true curves give the best IBS,",
+          "AUC and calibration in every scenario; for concordance, see the text.",
           "Replications: \\SimReplicationsText{}."),
     "tab:true-model", size = "\\footnotesize"), file.path(dest, "tables", "true-model.tex"))
 
@@ -339,17 +351,19 @@ fig_open <- function(file, height) {
 
 ## Arrow plot: per scenario and model, a line from the mean entry-blind error
 ## (open circle) to the mean entry-aware error (filled circle). Thin capped
-## whiskers show the middle 95% of replications of each fit. Lower is better.
+## whiskers show the middle 95% of replications of each fit. Errors start the
+## axis at 0; C and AUC (higher is better) use the range of the data.
 arrow_panel <- function(field, xlab, log = FALSE, main = "") {
   ys <- list(); k <- 0
   for (i in rev(available)) for (f in c("rsf", "cox")) {
     k <- k + 1
     ys[[k]] <- list(i = i, f = f, y = k + 1.2 * (match(i, rev(available)) - 1),
-                    e0 = results[[i]][[field]][[paste0("p1_", f, "_lt")]],
-                    eL = results[[i]][[field]][[paste0("p2_", f, "_lt")]])
+                    e0 = as_score(results[[i]][[field]][[paste0("p1_", f, "_lt")]], field),
+                    eL = as_score(results[[i]][[field]][[paste0("p2_", f, "_lt")]], field))
   }
   xr <- range(unlist(lapply(ys, function(z) quantile(c(z$e0, z$eL), c(.025, .975)))))
-  if (!log) xr <- c(0, xr[2] * 1.03)
+  if (higher_better(field)) xr <- xr + c(-1, 1) * 0.04 * diff(xr)
+  else if (!log) xr <- c(0, xr[2] * 1.03)
   yr <- range(vapply(ys, `[[`, 0, "y")) + c(-0.7, 0.7)
   plot(NA, xlim = xr, ylim = yr, log = if (log) "x" else "", yaxt = "n", xaxt = "n",
        bty = "n", xlab = xlab, ylab = "", main = main)
@@ -377,41 +391,6 @@ arrow_panel <- function(field, xlab, log = FALSE, main = "") {
         cex = par("cex"))
   if (length(mid) > 1) abline(h = (head(mid, -1) + tail(mid, -1)) / 2, col = GRID, lwd = 0.6)
 }
-## Paired change for metrics where blind and aware means nearly coincide:
-## gain = blind - aware error (positive favors entry-aware), mean +- 2 MCSE.
-gain_panel <- function(field, xlab, main = "") {
-  ys <- list(); k <- 0
-  for (i in rev(available)) for (f in c("rsf", "cox")) {
-    k <- k + 1
-    dd <- results[[i]][[field]][[paste0("p1_", f, "_lt")]] -
-          results[[i]][[field]][[paste0("p2_", f, "_lt")]]
-    ys[[k]] <- list(i = i, f = f, y = k + 1.2 * (match(i, rev(available)) - 1),
-                    m = mean(dd), se = sd(dd) / sqrt(length(dd)))
-  }
-  lo <- vapply(ys, function(z) z$m - 2 * z$se, 0); hi <- vapply(ys, function(z) z$m + 2 * z$se, 0)
-  xr <- range(c(lo, hi, 0)); xr <- xr + c(-1, 1) * 0.04 * diff(xr)
-  yr <- range(vapply(ys, `[[`, 0, "y")) + c(-0.7, 0.7)
-  plot(NA, xlim = xr, ylim = yr, yaxt = "n", xaxt = "n", bty = "n", xlab = xlab, ylab = "",
-       main = main)
-  at <- axTicks(1)
-  abline(v = at, col = GRID, lwd = 0.6)
-  abline(v = 0, col = "grey45", lwd = 0.8, lty = 2)
-  axis(1, at = at, labels = format(at, scientific = FALSE, drop0trailing = TRUE),
-       lwd = 0.8, lwd.ticks = 0.8)
-  for (j in seq_along(ys)) {
-    z <- ys[[j]]; col <- FAM_COL[[z$f]]
-    segments(lo[j], z$y, hi[j], z$y, col = col, lwd = 0.8)
-    segments(c(lo[j], hi[j]), z$y - 0.13, c(lo[j], hi[j]), z$y + 0.13, col = col, lwd = 0.8)
-    points(z$m, z$y, pch = 21, bg = col, col = col, cex = 0.9, lwd = 1)
-  }
-  axis(2, at = vapply(ys, `[[`, 0, "y"), lwd = 0, las = 1, line = -0.4, cex.axis = 0.9,
-       labels = vapply(ys, function(z) ifelse(z$f == "cox", "Cox", "RSF"), ""))
-  sc <- unique(vapply(ys, `[[`, 0, "i"))
-  mid <- vapply(sc, function(i) mean(vapply(Filter(function(z) z$i == i, ys), `[[`, 0, "y")), 0)
-  mtext(paste("Scenario", sc), side = 2, at = mid, line = 2.2, las = 1, adj = 1, col = INK,
-        cex = par("cex"))
-  if (length(mid) > 1) abline(h = (head(mid, -1) + tail(mid, -1)) / 2, col = GRID, lwd = 0.6)
-}
 arrow_legend <- function() {
   par(mar = c(0, 0, 0, 0)); plot.new()
   legend("center", paste0(c("Cox", "RSF", "Entry-blind mean", "Entry-aware mean",
@@ -428,40 +407,39 @@ arrow_legend(); dev.off()
 fig_open("outcome-boxplots.png", 7.6)
 layout(rbind(matrix(1:4, 2, byrow = TRUE), 5), heights = c(1, 1, 0.07))
 par(mar = c(3.2, 7.5, 1.6, 0.6))
-arrow_panel("calib_B", "Calibration error", main = "Calibration")
-arrow_panel("brier_B", "Integrated Brier score (log scale)", log = TRUE,
+arrow_panel("calib_B", "Calibration error (lower is better)", main = "Calibration")
+arrow_panel("brier_B", "Integrated Brier score (log scale, lower is better)", log = TRUE,
             main = "Integrated Brier score")
-gain_panel("auc_B", "Gain in AUC error (> 0 favors entry-aware)", main = "AUC")
-gain_panel("cindex_B", "Gain in concordance error (> 0 favors entry-aware)",
-           main = "Concordance")
+arrow_panel("auc_B", "Time-averaged AUC (higher is better)", main = "AUC")
+arrow_panel("cindex_B", "Concordance C (higher is better)", main = "Concordance")
 arrow_legend(); dev.off()
 unlink(file.path(dest, "figures", c("concordance-boxplots.png", "ibs-boxplots.png", "auc-boxplots.png")))
 
 ## Calibration plot: mean predicted vs observed survival at t* per group
-## on the test sample, averaged over replications. Each panel shows only the
-## expected winner of the scenario (EXPECT, from the design), entry-blind vs
-## entry-aware, with a faded y = x line as the target.
+## on the test sample, averaged over replications. Each panel shows both
+## models, entry-blind (open, dashed) and entry-aware (filled, solid), with a
+## faded y = x line as the target.
 fig_open("calibration-plot.png", 5.0)
 layout(rbind(matrix(1:6, 2, byrow = TRUE), 7), heights = c(1, 1, 0.1))
 par(mar = c(3.2, 3.2, 1.6, 0.6))
 for (i in seq_along(folders)) {
   if (!(i %in% available)) { plot.new(); next }
   g <- results[[i]]$calib_B_groups
-  fam <- tolower(EXPECT[i]); col <- FAM_COL[[fam]]
-  arms <- paste0(c("p1_", "p2_"), fam, "_lt")
   plot(NA, xlim = c(0, 1), ylim = c(0, 1), bty = "n", las = 1, xaxt = "n", yaxt = "n",
-       xlab = "Predicted survival", ylab = "Observed survival",
-       main = sprintf("Scenario %d: %s", i, EXPECT[i]))
+       xlab = "Predicted survival", ylab = "Observed survival", main = sprintf("Scenario %d", i))
   abline(v = seq(0, 1, .2), h = seq(0, 1, .2), col = GRID, lwd = 0.6)
   axis(1, at = seq(0, 1, .2), lwd = 0.8); axis(2, at = seq(0, 1, .2), las = 1, lwd = 0.8)
   abline(0, 1, col = adjustcolor("grey50", 0.3), lwd = 5)
-  lines(g[[arms[1]]]$predicted, g[[arms[1]]]$observed, col = adjustcolor(col, 0.6),
-        lwd = 1, lty = 2)
-  points(g[[arms[1]]]$predicted, g[[arms[1]]]$observed, pch = 21, bg = "white",
-         col = col, cex = 0.7)
-  lines(g[[arms[2]]]$predicted, g[[arms[2]]]$observed, col = col, lwd = 1.2)
-  points(g[[arms[2]]]$predicted, g[[arms[2]]]$observed, pch = 21, bg = col,
-         col = col, cex = 0.7)
+  for (fam in c("cox", "rsf")) {
+    col <- FAM_COL[[fam]]; arms <- paste0(c("p1_", "p2_"), fam, "_lt")
+    lines(g[[arms[1]]]$predicted, g[[arms[1]]]$observed, col = adjustcolor(col, 0.6),
+          lwd = 1, lty = 2)
+    points(g[[arms[1]]]$predicted, g[[arms[1]]]$observed, pch = 21, bg = "white",
+           col = col, cex = 0.7)
+    lines(g[[arms[2]]]$predicted, g[[arms[2]]]$observed, col = col, lwd = 1.2)
+    points(g[[arms[2]]]$predicted, g[[arms[2]]]$observed, pch = 21, bg = col,
+           col = col, cex = 0.7)
+  }
 }
 par(mar = c(0, 0, 0, 0)); plot.new()
 legend("center", paste0(c("Cox", "RSF", "Entry-blind", "Entry-aware", "Perfect calibration"), "  "),
@@ -469,6 +447,69 @@ legend("center", paste0(c("Cox", "RSF", "Entry-blind", "Entry-aware", "Perfect c
        lwd = c(1.2, 1.2, 1, 1.2, 5), lty = c(1, 1, 2, 1, 1),
        pch = c(NA, NA, 21, 21, NA), pt.bg = c(NA, NA, "white", "grey35", NA),
        ncol = 5, bty = "n", x.intersp = 0.6, seg.len = 1.6)
+dev.off()
+
+## ---- supplementary figure: the true models (proportional hazards and linearity) ----
+## Per scenario, from the true model only (no fits): (1) true survival curves
+## of a high-risk, a typical and a low-risk subject (10th, 50th and 90th
+## percentile of S(t*|x) in a large population sample); (2) the hazard ratio of
+## the high- to the low-risk subject over time, flat when proportional hazards
+## hold; (3) the true log cumulative hazard at t* against its best linear fit
+## in X, on the line when the effect of X is linear.
+true_case <- function(i) {
+  folder <- folders[i]; e <- new.env()
+  sys.source(file.path(run, "source", folder, "dgp.R"), envir = e)
+  setup <- readRDS(file.path(run, "source", folder, "setup.rds"))
+  set.seed(20261230 + i); n <- 5000L
+  X <- if (i == 2) {
+    xz <- e$sample_XZ(n); m <- cbind(xz$X, xz$Z); colnames(m) <- c("x1", "x2", "x3", "z1", "z2"); m
+  } else if (i == 4) e$sample_X(n) else e$sample_X(n, setup$Sigma)
+  t_star <- results[[i]]$t_star
+  s_star <- as.vector(e$true_survival_matrix(X, t_star))
+  pick <- vapply(c(.1, .5, .9), function(q) which.min(abs(s_star - quantile(s_star, q))), 1L)
+  tf <- seq(setup$time_grid[1], max(setup$time_grid), length.out = 400)
+  S <- e$true_survival_matrix(X[pick, , drop = FALSE], tf)
+  S_bg <- e$true_survival_matrix(X[sample(n, 40), , drop = FALSE], tf)   # faint background curves
+  H <- -log(S); h <- t(apply(H, 1, diff)) / rep(diff(tf), each = 3)
+  y <- log(-log(s_star)); ok <- is.finite(y)           # S(t*) of exactly 0 or 1 dropped
+  y <- y[ok]; X <- X[ok, , drop = FALSE]; fit <- lm(y ~ X)
+  list(tf = tf, S = S, S_bg = S_bg, tm = (head(tf, -1) + tail(tf, -1)) / 2, hr = h[1, ] / h[3, ],
+       y = y, yhat = fitted(fit), r2 = summary(fit)$r.squared, t_star = t_star, dropped = sum(!ok))
+}
+cases <- lapply(seq_along(folders), true_case)
+RISK_COL <- c("#B2182B", "grey45", "#2166AC")
+fig_open("true-models.png", 8.4)
+layout(rbind(matrix(1:18, 6, byrow = TRUE), 19), heights = c(rep(1, 6), 0.22))
+par(mar = c(2.6, 3.4, 1.4, 0.6), oma = c(0, 2.2, 0, 0))
+for (i in seq_along(cases)) {
+  z <- cases[[i]]; top <- i == 1
+  plot(NA, xlim = range(z$tf), ylim = c(0, 1), bty = "n", las = 1, xlab = "", ylab = "",
+       main = if (top) "True survival curves" else "")
+  abline(h = seq(0, 1, .25), col = GRID, lwd = 0.6); abline(v = z$t_star, col = GRID, lty = 2)
+  for (k in seq_len(nrow(z$S_bg))) lines(z$tf, z$S_bg[k, ], col = adjustcolor("grey60", 0.35), lwd = 0.5)
+  for (k in 1:3) lines(z$tf, z$S[k, ], col = RISK_COL[k], lwd = 1.3)
+  mtext("t", side = 1, line = 1.5, cex = 0.8)
+  mtext(paste("Scenario", i), side = 2, line = 3.6, cex = 0.85)
+  ok <- is.finite(z$hr) & z$hr > 0
+  yr <- range(c(z$hr[ok], 1)); yr <- exp(log(yr) + c(-1, 1) * max(0.1, 0.05 * diff(log(yr))))
+  plot(z$tm[ok], z$hr[ok], type = "l", log = "y", col = INK, lwd = 1.3, bty = "n", las = 1,
+       ylim = yr, xlab = "", ylab = "", main = if (top) "Hazard ratio, high / low risk" else "")
+  abline(h = 1, col = GRID, lty = 2)
+  mtext("t", side = 1, line = 1.5, cex = 0.8)
+  idx <- seq(1, length(z$y), by = 3)
+  lim <- quantile(z$y, c(.002, .998))   # same range on both axes
+  plot(z$yhat[idx], z$y[idx], pch = 16, cex = 0.25, col = adjustcolor(INK, 0.35), bty = "n",
+       las = 1, xlim = lim, ylim = lim, xlab = "", ylab = "",
+       main = if (top) "Linear in X? (at t*)" else "")
+  abline(0, 1, col = adjustcolor("grey50", 0.5), lwd = 2)
+  legend("topleft", sprintf("R\u00b2 = %.2f", z$r2), bty = "n", cex = 0.9, inset = c(-0.02, 0))
+  mtext("best linear fit in X", side = 1, line = 1.5, cex = 0.8)
+  mtext("true", side = 2, line = 2.2, cex = 0.8)
+}
+par(mar = c(0, 0, 0, 0)); plot.new()
+legend("center", paste0(c("High risk", "Typical", "Low risk", "Other subjects"), "  "),
+       col = c(RISK_COL, adjustcolor("grey60", 0.6)), lwd = c(1.3, 1.3, 1.3, 0.8),
+       ncol = 4, bty = "n", seg.len = 1.6)
 dev.off()
 
 ## ---- numbers quoted in the text ----

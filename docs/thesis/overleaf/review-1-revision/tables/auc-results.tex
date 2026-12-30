@@ -2,24 +2,24 @@
 \begin{table}[H]
 \centering\small
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{clrrrr}
+\begin{tabular}{clrrr}
 \toprule
-Scenario & Model & Entry-blind & Entry-aware & Gain (MCSE) & Reduction \\
+Scenario & Model & Entry-blind & Entry-aware & Gain (MCSE) \\
 \midrule
-1 & Cox & 0.3914 & 0.3915 & -0.00009 (0.00006) & -0.0\% \\
-1 & RSF & 0.4271 & 0.4087 & 0.01834 (0.00081) & 4.3\% \\
-2 & Cox & 0.1524 & 0.1524 & -0.00003 (0.00001) & -0.0\% \\
-2 & RSF & 0.1269 & 0.1246 & 0.00238 (0.00014) & 1.9\% \\
-3 & Cox & 0.1950 & 0.1952 & -0.00014 (0.00004) & -0.1\% \\
-3 & RSF & 0.2126 & 0.1987 & 0.01394 (0.00031) & 6.6\% \\
-4 & Cox & 0.4169 & 0.4171 & -0.00015 (0.00012) & -0.0\% \\
-4 & RSF & 0.3618 & 0.3444 & 0.01744 (0.00063) & 4.8\% \\
-5 & Cox & 0.4994 & 0.4995 & -0.00014 (0.00031) & -0.0\% \\
-5 & RSF & 0.2791 & 0.2529 & 0.02627 (0.00050) & 9.4\% \\
-6 & Cox & 0.5004 & 0.5009 & -0.00050 (0.00042) & -0.1\% \\
-6 & RSF & 0.4064 & 0.3727 & 0.03375 (0.00094) & 8.3\% \\
+1 & Cox & 0.6086 & 0.6085 & -0.00009 (0.00006) \\
+1 & RSF & 0.5729 & 0.5913 & 0.01834 (0.00081) \\
+2 & Cox & 0.8476 & 0.8476 & -0.00003 (0.00001) \\
+2 & RSF & 0.8731 & 0.8754 & 0.00238 (0.00014) \\
+3 & Cox & 0.8050 & 0.8048 & -0.00014 (0.00004) \\
+3 & RSF & 0.7874 & 0.8013 & 0.01394 (0.00031) \\
+4 & Cox & 0.5831 & 0.5829 & -0.00015 (0.00012) \\
+4 & RSF & 0.6382 & 0.6556 & 0.01744 (0.00063) \\
+5 & Cox & 0.5006 & 0.5005 & -0.00014 (0.00031) \\
+5 & RSF & 0.7209 & 0.7471 & 0.02627 (0.00050) \\
+6 & Cox & 0.4996 & 0.4991 & -0.00050 (0.00042) \\
+6 & RSF & 0.5936 & 0.6273 & 0.03375 (0.00094) \\
 \bottomrule
 \end{tabular}
-\caption{Time-averaged AUC error $1-\overline{\mathrm{AUC}}$ on the test sample. Gain is the mean paired difference, entry-blind minus entry-aware error; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}.}
+\caption{Time-averaged AUC $\overline{\mathrm{AUC}}$ on the test sample (higher is better). Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}.}
 \label{tab:auc}
 \end{table}

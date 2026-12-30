@@ -111,7 +111,9 @@ distribution.
  $\mu(X)=0.1\bigl|\sum_{j=1}^{5}x_j\bigr|+0.1\bigl|\sum_{j=21}^{25}x_j\bigr|$.
 \end{enumerate}
 Scenarios 3--6 follow Scenarios 1--4 of \citet{zhu2012rist}, with left
-truncation added.
+truncation added. Figure~\ref{fig:true-models} in
+Appendix~\ref{app:true-models} shows the true survival curves of each
+scenario and whether proportional hazards and a linear effect hold.
 
 \begin{table}[htbp]
 \centering\small
@@ -187,12 +189,16 @@ anything, slightly conservative.
 
 \section{Comparing the fits and Monte Carlo uncertainty}
 For each metric and replication $r=1,\ldots,R$, let $E_r^{0}$ and
-$E_r^{\mathrm{LT}}$ be the errors of the entry-blind and entry-aware fits on
-the same data. The tables report the mean gain
+$E_r^{\mathrm{LT}}$ be the scores of the entry-blind and entry-aware fits on
+the same data. The gain $D_r$ is the improvement from using entry times. For
+the errors (MAD, IBS and calibration error), where lower is better,
+$D_r=E_r^{0}-E_r^{\mathrm{LT}}$; for $C$ and AUC, where higher is better,
+$D_r=E_r^{\mathrm{LT}}-E_r^{0}$. Either way, a positive gain favors
+entry-aware fitting. The tables report the mean gain
 \[
- \overline D=\frac1R\sum_{r=1}^{R}\bigl(E_r^{0}-E_r^{\mathrm{LT}}\bigr),
+ \overline D=\frac1R\sum_{r=1}^{R}D_r
 \]
-which is positive when entry-aware fitting is better, and its Monte Carlo
+and its Monte Carlo
 standard error $\operatorname{MCSE}(\overline D)=s_D/\sqrt R$, where $s_D$ is
 the standard deviation of the $R$ differences. The MCSE measures how much
 $\overline D$ would change if the whole simulation were repeated with new
@@ -204,11 +210,10 @@ interval for the true mean gain. With many comparisons, a few
 intervals may exclude zero by chance, and a gain that is clearly non-zero may
 still be too small to matter in practice.
 
-The percentage reduction is
+For the errors we also give the percentage reduction
 $100(\overline E^{0}-\overline E^{\mathrm{LT}})/\overline E^{0}$, the relative
-change in mean error over replications. For concordance and AUC it is a
-relative change in $1-C$ or $1-\overline{\mathrm{AUC}}$, not a change in
-percentage points.
+change in mean error over replications. For $C$ and AUC we give the gain
+itself, a change in the score.
 
 Some tables also report the signed bias of a fit, the mean of
 $\widehat S(t_k\mid x_j)-S(t_k\mid x_j)$ over test subjects and grid times.

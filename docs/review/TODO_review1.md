@@ -199,6 +199,18 @@ One new set of replications with all changes together, then update tables, figur
       same mtry grid). If MAD barely moves, add one sentence with the number in 5.3; if it
       improves noticeably, discuss rerunning the main blind arm.
 
+## Malka meeting feedback (2026-12-30)
+- [x] 1. Prefer charts over tables: where a chart and a table show the same thing, move the
+      table to a supplementary appendix.
+- [x] 2. Make Tables 6.2 (reference) and 6.3 (KM) easier to compare with the other fits.
+- [x] 3. Calibration plot: show both entry-aware models in every scenario, not only the better one.
+- [x] 4. Report AUC and C (higher is better), not 1-AUC and 1-C, as is standard.
+- [x] 5. Simulation AUC "looks almost perfect" and does not match the OOB scores: bug or not?
+      Checked 2026-12-30: test AUC is 0.50-0.89; the OOB whole-population AUC matches the test
+      AUC within 0.005 for RSF in every scenario (Cox in-sample, up to 0.03 higher). No bug found
+      yet. Malka meant the figure: it showed AUC and C as gains, not real values. Done 2026-12-30:
+      the figure now shows real AUC and C values (items 1-4 done the same day).
+
 ## To discuss with Malka
 - [ ] Bias-over-time plot for the entry-aware forest (reviewer point 12): not made. Decided
       2026-12-26 (user): add only if Malka asks. bias_by_time is already saved, so no rerun needed.
