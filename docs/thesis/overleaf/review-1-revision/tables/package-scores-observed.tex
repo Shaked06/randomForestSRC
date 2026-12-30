@@ -8,20 +8,25 @@
 \cmidrule(lr){3-4}\cmidrule(lr){5-6}
 Scenario & Model & Mean & Gain (MCSE) & Mean & Gain (MCSE) \\
 \midrule
-1 & Cox & 0.5743 & 0.00012 (0.00002) & 3.1414 & 0.1991 (0.0011) \\
-1 & RSF & 0.5670 & 0.00822 (0.00026) & 3.1674 & 0.2271 (0.0015) \\
+1 & Cox & \textbf{0.5743} & 0.00012 (0.00002) & \textbf{3.1414} & 0.1991 (0.0011) \\
+ & RSF & 0.5670 & 0.00822 (0.00026) & 3.1674 & 0.2271 (0.0015) \\
+\midrule
 2 & Cox & 0.7046 & 0.00004 (0.00001) & 1.5119 & 0.0604 (0.0004) \\
-2 & RSF & 0.7582 & -0.00270 (0.00007) & 1.3006 & 0.0316 (0.0004) \\
-3 & Cox & 0.6901 & 0.00008 (0.00001) & 0.3957 & 0.0135 (0.0001) \\
-3 & RSF & 0.6864 & 0.00603 (0.00011) & 0.4004 & 0.0186 (0.0002) \\
+ & RSF & \textbf{0.7582} & -0.00270 (0.00007) & \textbf{1.3006} & 0.0316 (0.0004) \\
+\midrule
+3 & Cox & \textbf{0.6901} & 0.00008 (0.00001) & \textbf{0.3957} & 0.0135 (0.0001) \\
+ & RSF & 0.6864 & 0.00603 (0.00011) & 0.4004 & 0.0186 (0.0002) \\
+\midrule
 4 & Cox & 0.5491 & 0.00014 (0.00002) & -- & -- \\
-4 & RSF & 0.5875 & 0.00692 (0.00023) & -- & -- \\
+ & RSF & \textbf{0.5875} & 0.00692 (0.00023) & -- & -- \\
+\midrule
 5 & Cox & 0.5223 & 0.00072 (0.00007) & -- & -- \\
-5 & RSF & 0.6204 & 0.00504 (0.00014) & -- & -- \\
+ & RSF & \textbf{0.6204} & 0.00504 (0.00014) & -- & -- \\
+\midrule
 6 & Cox & 0.5243 & 0.00129 (0.00008) & 0.6787 & 0.0511 (0.0003) \\
-6 & RSF & 0.5714 & 0.01062 (0.00027) & 0.6610 & 0.0458 (0.0003) \\
+ & RSF & \textbf{0.5714} & 0.01062 (0.00027) & \textbf{0.6610} & 0.0458 (0.0003) \\
 \bottomrule
 \end{tabular}
-\caption{Entry-aware scores that describe the observed subjects, computed on the truncated training data (Section~\ref{sec:package-scores}): OOB for RSF, in-sample for Cox. Mean is the mean score over replications; higher is better for $C$, lower for the IBS. Concordance is unweighted and uses all events. The Brier censoring weights assume that the chance of being censored depends only on the time $t$, not on the time since entry. This fails in Scenarios 4 and 5, where the follow-up length is uniform, so their IBS is not shown. Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}.}
+\caption{Entry-aware scores that describe the observed subjects, computed on the truncated training data (Section~\ref{sec:package-scores}): OOB for RSF, in-sample for Cox. Mean is the mean score over replications; higher is better for $C$, lower for the IBS. Concordance is unweighted and uses all events. The Brier censoring weights assume that the chance of being censored depends only on the time $t$, not on the time since entry. This fails in Scenarios 4 and 5, where the follow-up length is uniform, so their IBS is not shown. Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}. Bold: the better mean of Cox and RSF.}
 \label{tab:package-scores-observed}
 \end{table}

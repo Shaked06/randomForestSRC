@@ -76,6 +76,39 @@ stats <- function(r, field, family) {
 }
 gain_cell <- function(s, d) paste0(num(s[["gain"]], d), " (", num(s[["mcse"]], d), ")")
 
+## Table helpers. Bold marks the better of two values (signed bias: closer to
+## 0); if both round to the same number, neither is bold. Scenarios are
+## separated by a rule and numbered on their first row only.
+fmt <- function(x, d) sub("^-(0\\.0+)$", "\\1", num(x, d))   # no "-0.000"
+bf <- function(x, on) if (on) paste0("\\textbf{", x, "}") else x
+better <- function(a, b, field) {
+  if (field == "bias") abs(a) < abs(b) else if (higher_better(field)) a > b else a < b
+}
+pair_bold <- function(a, b, field, d) {
+  sa <- fmt(a, d); sb <- fmt(b, d)
+  if (sa == sb) return(c(sa, sb))
+  c(bf(sa, better(a, b, field)), bf(sb, better(b, a, field)))
+}
+## Blind vs aware: bold only when the paired gain exceeds two Monte Carlo
+## standard errors, so noise-level differences are not marked.
+ba_bold <- function(s, field, d) {
+  if (abs(s[["gain"]]) <= 2 * s[["mcse"]]) return(c(fmt(s[["blind"]], d), fmt(s[["aware"]], d)))
+  pair_bold(s[["blind"]], s[["aware"]], field, d)
+}
+scenario_rows <- function(groups) {
+  out <- character(0)
+  for (j in seq_along(groups)) {
+    if (j > 1) out <- c(out, "\\midrule")
+    for (k in seq_along(groups[[j]])) {
+      cells <- groups[[j]][[k]]; if (k > 1) cells[1] <- ""
+      out <- c(out, line(cells))
+    }
+  }
+  out
+}
+BOLD_BA <- paste("Bold: the better of the entry-blind and entry-aware fits, where the gain",
+                 "exceeds two Monte Carlo standard errors.")
+
 ## pos "H" (float package) keeps a results table where it is in the text.
 table_env <- function(colspec, header, rows, caption, label, size = "\\small",
                       header2 = NULL, pos = "H") {
@@ -90,15 +123,15 @@ COMMON <- paste("Gain is the mean paired improvement from using entry times: the
                 "standard errors in parentheses. Replications: \\SimReplicationsText{}.")
 
 ## ---- MAD ----
-rows <- unlist(lapply(available, function(i) lapply(c("cox", "rsf"), function(f) {
+rows <- scenario_rows(lapply(available, function(i) lapply(c("cox", "rsf"), function(f) {
   s <- stats(results[[i]], "overall", f)
-  line(c(i, toupper(f) |> sub(pattern = "COX", replacement = "Cox"),
-         num(s[c("blind", "aware")], 4), gain_cell(s, 4), pct(s[["reduction"]])))
+  c(i, if (f == "cox") "Cox" else "RSF", ba_bold(s, "overall", 4),
+    gain_cell(s, 4), pct(s[["reduction"]]))
 })))
 writeLines(table_env("clrrrr", c("Scenario", "Model", "Entry-blind", "Entry-aware",
                                  "Gain (MCSE)", "Reduction"), rows,
   paste("Mean absolute survival-curve error (MAD) on the test covariates.", COMMON,
-        "Reduction is the gain divided by the mean entry-blind error."), "tab:mad"),
+        "Reduction is the gain divided by the mean entry-blind error.", BOLD_BA), "tab:mad"),
   file.path(dest, "tables", "mad-results.tex"))
 
 ## ---- entry-aware Cox vs RSF (MAD) ----
@@ -129,21 +162,27 @@ writeLines(table_env("cllrrrrl", c("Scenario", "Cox correctly specified?", "Expe
 ## 'omit' names fields and the scenarios where they are shown as "--".
 versioned_table <- function(fields, version_names, file, caption, label, d = 4, omit = list()) {
   d <- setNames(rep_len(d, length(fields)), fields)   # gain digits per field
-  rows <- unlist(lapply(available, function(i) lapply(c("cox", "rsf"), function(f) {
-    cells <- unlist(lapply(fields, function(fl) {
-      if (i %in% omit[[fl]]) return(c("--", "--"))
-      s <- stats(results[[i]], fl, f)
-      c(num(s[["aware"]], 4), gain_cell(s, d[[fl]]))
-    }))
-    line(c(i, if (f == "cox") "Cox" else "RSF", cells))
-  })))
+  rows <- scenario_rows(lapply(available, function(i) {
+    st <- lapply(c(cox = "cox", rsf = "rsf"), function(f) lapply(setNames(fields, fields),
+      function(fl) if (i %in% omit[[fl]]) NULL else stats(results[[i]], fl, f)))
+    lapply(c("cox", "rsf"), function(f) {
+      o <- if (f == "cox") "rsf" else "cox"
+      cells <- unlist(lapply(fields, function(fl) {
+        s <- st[[f]][[fl]]
+        if (is.null(s)) return(c("--", "--"))
+        c(pair_bold(s[["aware"]], st[[o]][[fl]][["aware"]], fl, 4)[1], gain_cell(s, d[[fl]]))
+      }))
+      c(i, if (f == "cox") "Cox" else "RSF", cells)
+    })
+  }))
   k <- length(fields)
   header2 <- c(line(c("", "", paste0("\\multicolumn{2}{c}{", version_names, "}"))),
                paste(vapply(seq_len(k), function(j)
                  sprintf("\\cmidrule(lr){%d-%d}", 2 * j + 1, 2 * j + 2), ""), collapse = ""))
   header <- c("Scenario", "Model", rep(c("Mean", "Gain (MCSE)"), k))
   writeLines(table_env(paste0("cl", strrep("rr", k)), header, rows,
-                       paste(caption, COMMON), label, size = "\\footnotesize",
+                       paste(caption, COMMON, "Bold: the better mean of Cox and RSF."), label,
+                       size = "\\footnotesize",
                        header2 = header2),
              file.path(dest, "tables", file))
 }
@@ -152,16 +191,17 @@ versioned_table <- function(fields, version_names, file, caption, label, d = 4, 
 ## do not, since a percent change of a score near 0.5-0.9 is not meaningful.
 simple_table <- function(field, file, caption, label, d = 4, gd = d + 1) {
   hb <- higher_better(field)
-  rows <- unlist(lapply(available, function(i) lapply(c("cox", "rsf"), function(f) {
+  rows <- scenario_rows(lapply(available, function(i) lapply(c("cox", "rsf"), function(f) {
     s <- stats(results[[i]], field, f)
-    line(c(i, if (f == "cox") "Cox" else "RSF", num(s[c("blind", "aware")], d),
-           gain_cell(s, gd), if (!hb) pct(s[["reduction"]])))
+    c(i, if (f == "cox") "Cox" else "RSF", ba_bold(s, field, d),
+      gain_cell(s, gd), if (!hb) pct(s[["reduction"]]))
   })))
   writeLines(table_env(if (hb) "clrrr" else "clrrrr",
                        c("Scenario", "Model", "Entry-blind", "Entry-aware", "Gain (MCSE)",
                          if (!hb) "Reduction"), rows,
                        paste(c(caption, COMMON,
-                               if (!hb) "Reduction is the gain divided by the mean entry-blind error."),
+                               if (!hb) "Reduction is the gain divided by the mean entry-blind error.",
+                               BOLD_BA),
                              collapse = " "),
                        label),
              file.path(dest, "tables", file))
@@ -264,36 +304,43 @@ if (review2) {
       m("p1_rsf_lt"), m("p2_rsf_lt"), m("ref_rsf"))
   }
   block <- function(f, title) c(paste0("\\multicolumn{9}{l}{\\emph{", title, "}}\\\\"),
-    vapply(available, function(i) line(c(i, num0(fit_row(results[[i]], f), 3))), character(1)))
+    vapply(available, function(i) { v <- fit_row(results[[i]], f)
+      line(c(i, pair_bold(v[1], v[2], f, 3), pair_bold(v[3], v[4], f, 3), fmt(v[5], 3),
+             pair_bold(v[6], v[7], f, 3), fmt(v[8], 3))) }, character(1)))
+  REF_COL <- ">{\\columncolor{gray!14}}r"
   header2 <- c(line(c("", "\\multicolumn{2}{c}{Kaplan--Meier}", "\\multicolumn{3}{c}{Cox}",
                       "\\multicolumn{3}{c}{RSF}")),
                "\\cmidrule(lr){2-3}\\cmidrule(lr){4-6}\\cmidrule(lr){7-9}")
-  writeLines(table_env("crrrrrrrr", c("Scenario", "Blind", "Aware", "Blind", "Aware", "Ref.",
+  writeLines(table_env(paste0("crrrr", REF_COL, "rr", REF_COL), c("Scenario", "Blind", "Aware", "Blind", "Aware", "Ref.",
                                       "Blind", "Aware", "Ref."),
     c(block("overall", "MAD (lower is better)"), "\\midrule",
       block("bias", "Signed bias (near 0 is better; positive: predicted survival too high)")),
     paste("Mean survival-curve error (MAD) and signed bias, the mean of $\\widehat S-S$ over test",
           "subjects and grid times, for every fit. Kaplan--Meier uses no covariates and gives the same",
           "curve for every subject. Ref.\\ (reference): the same model fitted on an untruncated sample of",
-          "the same size with entry at zero and the same censoring rule.",
+          "the same size with entry at zero and the same censoring rule (shaded).",
+          "Bold: the better of the entry-blind and entry-aware fits of each model.",
           "Replications: \\SimReplicationsText{}."),
     "tab:reference", size = "\\footnotesize", header2 = header2),
     file.path(dest, "tables", "reference-results.tex"))
   unlink(file.path(dest, "tables", "km-results.tex"))
 
   ## Best achievable scores: the true survival curves, next to the entry-aware fits.
-  rows <- unlist(lapply(available, function(i) { r <- results[[i]]
-    lapply(c("truth", "cox", "rsf"), function(m) {
-      g <- function(f) as_score(if (m == "truth") xmean(r, "truth", f)
-                                else mean(r[[f]][[paste0("p2_", m, "_lt")]]), f)
-      line(c(i, c(truth = "True model", cox = "Cox (aware)", rsf = "RSF (aware)")[[m]],
-             num0(c(g("brier_B"), g("auc_B"), g("cindex_B"), g("calib_B")), 4)))
-    }) }))
+  TM_FIELDS <- c("brier_B", "auc_B", "cindex_B", "calib_B")
+  grey <- function(x) paste0("\\textcolor{gray}{", x, "}")
+  rows <- scenario_rows(lapply(available, function(i) { r <- results[[i]]
+    g <- function(m, f) as_score(if (m == "truth") xmean(r, "truth", f)
+                                 else mean(r[[f]][[paste0("p2_", m, "_lt")]]), f)
+    fits <- vapply(TM_FIELDS, function(f) pair_bold(g("cox", f), g("rsf", f), f, 3), character(2))
+    list(c(i, grey("True model"), grey(vapply(TM_FIELDS, function(f) fmt(g("truth", f), 3), ""))),
+         c(i, "Cox (aware)", fits[1, ]), c(i, "RSF (aware)", fits[2, ]))
+  }))
   writeLines(table_env("clrrrr", c("Scenario", "Predictions", "IBS", "AUC", "Concordance $C$",
                                    "Calibration error"), rows,
     paste("Test-sample scores of the true survival curves and of the entry-aware fits. Lower is better",
           "for the IBS and the calibration error, higher for AUC and $C$. The true curves give the best IBS,",
-          "AUC and calibration in every scenario; for concordance, see the text.",
+          "AUC and calibration in every scenario; for concordance, see the text. Grey: the true model,",
+          "the benchmark. Bold: the better of the two fits.",
           "Replications: \\SimReplicationsText{}."),
     "tab:true-model", size = "\\footnotesize"), file.path(dest, "tables", "true-model.tex"))
 

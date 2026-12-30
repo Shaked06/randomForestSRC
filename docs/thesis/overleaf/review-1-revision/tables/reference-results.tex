@@ -2,29 +2,29 @@
 \begin{table}[H]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{crrrrrrrr}
+\begin{tabular}{crrrr>{\columncolor{gray!14}}rrr>{\columncolor{gray!14}}r}
 \toprule
  & \multicolumn{2}{c}{Kaplan--Meier} & \multicolumn{3}{c}{Cox} & \multicolumn{3}{c}{RSF} \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-9}
 Scenario & Blind & Aware & Blind & Aware & Ref. & Blind & Aware & Ref. \\
 \midrule
 \multicolumn{9}{l}{\emph{MAD (lower is better)}}\\
-1 & 0.120 & 0.050 & 0.111 & 0.010 & 0.009 & 0.110 & 0.025 & 0.022 \\
-2 & 0.268 & 0.237 & 0.123 & 0.102 & 0.096 & 0.093 & 0.060 & 0.058 \\
-3 & 0.219 & 0.172 & 0.100 & 0.018 & 0.016 & 0.102 & 0.027 & 0.023 \\
-4 & 0.158 & 0.091 & 0.151 & 0.081 & 0.080 & 0.131 & 0.042 & 0.036 \\
-5 & 0.199 & 0.149 & 0.200 & 0.150 & 0.149 & 0.126 & 0.060 & 0.047 \\
-6 & 0.171 & 0.086 & 0.171 & 0.088 & 0.087 & 0.141 & 0.049 & 0.043 \\
+1 & 0.120 & \textbf{0.050} & 0.111 & \textbf{0.010} & 0.009 & 0.110 & \textbf{0.025} & 0.022 \\
+2 & 0.268 & \textbf{0.237} & 0.123 & \textbf{0.102} & 0.096 & 0.093 & \textbf{0.060} & 0.058 \\
+3 & 0.219 & \textbf{0.172} & 0.100 & \textbf{0.018} & 0.016 & 0.102 & \textbf{0.027} & 0.023 \\
+4 & 0.158 & \textbf{0.091} & 0.151 & \textbf{0.081} & 0.080 & 0.131 & \textbf{0.042} & 0.036 \\
+5 & 0.199 & \textbf{0.149} & 0.200 & \textbf{0.150} & 0.149 & 0.126 & \textbf{0.060} & 0.047 \\
+6 & 0.171 & \textbf{0.086} & 0.171 & \textbf{0.088} & 0.087 & 0.141 & \textbf{0.049} & 0.043 \\
 \midrule
 \multicolumn{9}{l}{\emph{Signed bias (near 0 is better; positive: predicted survival too high)}}\\
-1 & 0.116 & 0.000 & 0.111 & 0.000 & 0.000 & 0.109 & 0.005 & 0.003 \\
-2 & 0.153 & 0.000 & 0.081 & -0.009 & 0.000 & 0.073 & 0.019 & 0.003 \\
-3 & 0.154 & 0.001 & 0.100 & 0.001 & 0.001 & 0.093 & 0.009 & 0.004 \\
-4 & 0.148 & 0.000 & 0.145 & 0.000 & -0.001 & 0.127 & 0.012 & 0.003 \\
-5 & 0.151 & 0.001 & 0.152 & 0.002 & 0.000 & 0.111 & 0.020 & 0.001 \\
-6 & 0.160 & 0.001 & 0.160 & 0.001 & 0.000 & 0.135 & 0.009 & 0.000 \\
+1 & 0.116 & \textbf{0.000} & 0.111 & \textbf{0.000} & 0.000 & 0.109 & \textbf{0.005} & 0.003 \\
+2 & 0.153 & \textbf{0.000} & 0.081 & \textbf{-0.009} & 0.000 & 0.073 & \textbf{0.019} & 0.003 \\
+3 & 0.154 & \textbf{0.001} & 0.100 & \textbf{0.001} & 0.001 & 0.093 & \textbf{0.009} & 0.004 \\
+4 & 0.148 & \textbf{0.000} & 0.145 & \textbf{0.000} & -0.001 & 0.127 & \textbf{0.012} & 0.003 \\
+5 & 0.151 & \textbf{0.001} & 0.152 & \textbf{0.002} & 0.000 & 0.111 & \textbf{0.020} & 0.001 \\
+6 & 0.160 & \textbf{0.001} & 0.160 & \textbf{0.001} & 0.000 & 0.135 & \textbf{0.009} & 0.000 \\
 \bottomrule
 \end{tabular}
-\caption{Mean survival-curve error (MAD) and signed bias, the mean of $\widehat S-S$ over test subjects and grid times, for every fit. Kaplan--Meier uses no covariates and gives the same curve for every subject. Ref.\ (reference): the same model fitted on an untruncated sample of the same size with entry at zero and the same censoring rule. Replications: \SimReplicationsText{}.}
+\caption{Mean survival-curve error (MAD) and signed bias, the mean of $\widehat S-S$ over test subjects and grid times, for every fit. Kaplan--Meier uses no covariates and gives the same curve for every subject. Ref.\ (reference): the same model fitted on an untruncated sample of the same size with entry at zero and the same censoring rule (shaded). Bold: the better of the entry-blind and entry-aware fits of each model. Replications: \SimReplicationsText{}.}
 \label{tab:reference}
 \end{table}

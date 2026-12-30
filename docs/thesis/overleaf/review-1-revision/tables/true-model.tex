@@ -6,26 +6,31 @@
 \toprule
 Scenario & Predictions & IBS & AUC & Concordance $C$ & Calibration error \\
 \midrule
-1 & True model & 3.3183 & 0.6112 & 0.5738 & 0.0269 \\
-1 & Cox (aware) & 3.3222 & 0.6085 & 0.5730 & 0.0281 \\
-1 & RSF (aware) & 3.3435 & 0.5913 & 0.5682 & 0.0317 \\
-2 & True model & 1.1382 & 0.8969 & 0.7422 & 0.0204 \\
-2 & Cox (aware) & 1.3902 & 0.8476 & 0.7465 & 0.0346 \\
-2 & RSF (aware) & 1.2297 & 0.8754 & 0.7696 & 0.0352 \\
-3 & True model & 0.3779 & 0.8064 & 0.7017 & 0.0241 \\
-3 & Cox (aware) & 0.3796 & 0.8048 & 0.7006 & 0.0262 \\
-3 & RSF (aware) & 0.3816 & 0.8013 & 0.6999 & 0.0314 \\
-4 & True model & 0.5079 & 0.6739 & 0.6111 & 0.0263 \\
-4 & Cox (aware) & 0.5420 & 0.5829 & 0.5511 & 0.0361 \\
-4 & RSF (aware) & 0.5178 & 0.6556 & 0.6031 & 0.0375 \\
-5 & True model & 0.9614 & 0.7731 & 0.6916 & 0.0260 \\
-5 & Cox (aware) & 1.1864 & 0.5005 & 0.5006 & 0.0395 \\
-5 & RSF (aware) & 1.0043 & 0.7471 & 0.6727 & 0.0512 \\
-6 & True model & 0.7189 & 0.6579 & 0.6063 & 0.0254 \\
-6 & Cox (aware) & 0.7722 & 0.4991 & 0.4992 & 0.0391 \\
-6 & RSF (aware) & 0.7356 & 0.6273 & 0.5911 & 0.0401 \\
+1 & \textcolor{gray}{True model} & \textcolor{gray}{3.318} & \textcolor{gray}{0.611} & \textcolor{gray}{0.574} & \textcolor{gray}{0.027} \\
+ & Cox (aware) & \textbf{3.322} & \textbf{0.609} & \textbf{0.573} & \textbf{0.028} \\
+ & RSF (aware) & 3.343 & 0.591 & 0.568 & 0.032 \\
+\midrule
+2 & \textcolor{gray}{True model} & \textcolor{gray}{1.138} & \textcolor{gray}{0.897} & \textcolor{gray}{0.742} & \textcolor{gray}{0.020} \\
+ & Cox (aware) & 1.390 & 0.848 & 0.747 & 0.035 \\
+ & RSF (aware) & \textbf{1.230} & \textbf{0.875} & \textbf{0.770} & 0.035 \\
+\midrule
+3 & \textcolor{gray}{True model} & \textcolor{gray}{0.378} & \textcolor{gray}{0.806} & \textcolor{gray}{0.702} & \textcolor{gray}{0.024} \\
+ & Cox (aware) & \textbf{0.380} & \textbf{0.805} & \textbf{0.701} & \textbf{0.026} \\
+ & RSF (aware) & 0.382 & 0.801 & 0.700 & 0.031 \\
+\midrule
+4 & \textcolor{gray}{True model} & \textcolor{gray}{0.508} & \textcolor{gray}{0.674} & \textcolor{gray}{0.611} & \textcolor{gray}{0.026} \\
+ & Cox (aware) & 0.542 & 0.583 & 0.551 & \textbf{0.036} \\
+ & RSF (aware) & \textbf{0.518} & \textbf{0.656} & \textbf{0.603} & 0.038 \\
+\midrule
+5 & \textcolor{gray}{True model} & \textcolor{gray}{0.961} & \textcolor{gray}{0.773} & \textcolor{gray}{0.692} & \textcolor{gray}{0.026} \\
+ & Cox (aware) & 1.186 & 0.501 & 0.501 & \textbf{0.040} \\
+ & RSF (aware) & \textbf{1.004} & \textbf{0.747} & \textbf{0.673} & 0.051 \\
+\midrule
+6 & \textcolor{gray}{True model} & \textcolor{gray}{0.719} & \textcolor{gray}{0.658} & \textcolor{gray}{0.606} & \textcolor{gray}{0.025} \\
+ & Cox (aware) & 0.772 & 0.499 & 0.499 & \textbf{0.039} \\
+ & RSF (aware) & \textbf{0.736} & \textbf{0.627} & \textbf{0.591} & 0.040 \\
 \bottomrule
 \end{tabular}
-\caption{Test-sample scores of the true survival curves and of the entry-aware fits. Lower is better for the IBS and the calibration error, higher for AUC and $C$. The true curves give the best IBS, AUC and calibration in every scenario; for concordance, see the text. Replications: \SimReplicationsText{}.}
+\caption{Test-sample scores of the true survival curves and of the entry-aware fits. Lower is better for the IBS and the calibration error, higher for AUC and $C$. The true curves give the best IBS, AUC and calibration in every scenario; for concordance, see the text. Grey: the true model, the benchmark. Bold: the better of the two fits. Replications: \SimReplicationsText{}.}
 \label{tab:true-model}
 \end{table}

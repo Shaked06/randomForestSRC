@@ -7,19 +7,24 @@
 Scenario & Model & Entry-blind & Entry-aware & Gain (MCSE) \\
 \midrule
 1 & Cox & 0.5731 & 0.5730 & -0.00008 (0.00004) \\
-1 & RSF & 0.5608 & 0.5682 & 0.00738 (0.00038) \\
-2 & Cox & 0.7466 & 0.7465 & -0.00004 (0.00001) \\
-2 & RSF & 0.7687 & 0.7696 & 0.00094 (0.00013) \\
-3 & Cox & 0.7007 & 0.7006 & -0.00009 (0.00003) \\
-3 & RSF & 0.6953 & 0.6999 & 0.00457 (0.00013) \\
+ & RSF & 0.5608 & \textbf{0.5682} & 0.00738 (0.00038) \\
+\midrule
+2 & Cox & \textbf{0.7466} & 0.7465 & -0.00004 (0.00001) \\
+ & RSF & 0.7687 & \textbf{0.7696} & 0.00094 (0.00013) \\
+\midrule
+3 & Cox & \textbf{0.7007} & 0.7006 & -0.00009 (0.00003) \\
+ & RSF & 0.6953 & \textbf{0.6999} & 0.00457 (0.00013) \\
+\midrule
 4 & Cox & 0.5512 & 0.5511 & -0.00010 (0.00008) \\
-4 & RSF & 0.5975 & 0.6031 & 0.00555 (0.00030) \\
+ & RSF & 0.5975 & \textbf{0.6031} & 0.00555 (0.00030) \\
+\midrule
 5 & Cox & 0.5007 & 0.5006 & -0.00006 (0.00019) \\
-5 & RSF & 0.6663 & 0.6727 & 0.00641 (0.00029) \\
+ & RSF & 0.6663 & \textbf{0.6727} & 0.00641 (0.00029) \\
+\midrule
 6 & Cox & 0.4996 & 0.4992 & -0.00037 (0.00027) \\
-6 & RSF & 0.5785 & 0.5911 & 0.01257 (0.00051) \\
+ & RSF & 0.5785 & \textbf{0.5911} & 0.01257 (0.00051) \\
 \bottomrule
 \end{tabular}
-\caption{Concordance $C$ on the test sample, with the mortality risk score (higher is better). Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}.}
+\caption{Concordance $C$ on the test sample, with the mortality risk score (higher is better). Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}. Bold: the better of the entry-blind and entry-aware fits, where the gain exceeds two Monte Carlo standard errors.}
 \label{tab:concordance}
 \end{table}

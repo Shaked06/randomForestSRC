@@ -6,20 +6,25 @@
 \toprule
 Scenario & Model & Entry-blind & Entry-aware & Gain (MCSE) & Reduction \\
 \midrule
-1 & Cox & 0.1886 & 0.0281 & 0.1605 (0.0013) & 85.1\% \\
-1 & RSF & 0.1776 & 0.0317 & 0.1459 (0.0013) & 82.1\% \\
-2 & Cox & 0.1470 & 0.0346 & 0.1124 (0.0017) & 76.5\% \\
-2 & RSF & 0.1299 & 0.0352 & 0.0947 (0.0010) & 72.9\% \\
-3 & Cox & 0.1854 & 0.0262 & 0.1592 (0.0014) & 85.9\% \\
-3 & RSF & 0.1685 & 0.0314 & 0.1371 (0.0013) & 81.4\% \\
-4 & Cox & 0.2396 & 0.0361 & 0.2035 (0.0021) & 84.9\% \\
-4 & RSF & 0.2096 & 0.0375 & 0.1721 (0.0014) & 82.1\% \\
-5 & Cox & 0.2409 & 0.0395 & 0.2014 (0.0016) & 83.6\% \\
-5 & RSF & 0.1840 & 0.0512 & 0.1328 (0.0015) & 72.2\% \\
-6 & Cox & 0.2256 & 0.0391 & 0.1865 (0.0015) & 82.7\% \\
-6 & RSF & 0.1911 & 0.0401 & 0.1510 (0.0013) & 79.0\% \\
+1 & Cox & 0.1886 & \textbf{0.0281} & 0.1605 (0.0013) & 85.1\% \\
+ & RSF & 0.1776 & \textbf{0.0317} & 0.1459 (0.0013) & 82.1\% \\
+\midrule
+2 & Cox & 0.1470 & \textbf{0.0346} & 0.1124 (0.0017) & 76.5\% \\
+ & RSF & 0.1299 & \textbf{0.0352} & 0.0947 (0.0010) & 72.9\% \\
+\midrule
+3 & Cox & 0.1854 & \textbf{0.0262} & 0.1592 (0.0014) & 85.9\% \\
+ & RSF & 0.1685 & \textbf{0.0314} & 0.1371 (0.0013) & 81.4\% \\
+\midrule
+4 & Cox & 0.2396 & \textbf{0.0361} & 0.2035 (0.0021) & 84.9\% \\
+ & RSF & 0.2096 & \textbf{0.0375} & 0.1721 (0.0014) & 82.1\% \\
+\midrule
+5 & Cox & 0.2409 & \textbf{0.0395} & 0.2014 (0.0016) & 83.6\% \\
+ & RSF & 0.1840 & \textbf{0.0512} & 0.1328 (0.0015) & 72.2\% \\
+\midrule
+6 & Cox & 0.2256 & \textbf{0.0391} & 0.1865 (0.0015) & 82.7\% \\
+ & RSF & 0.1911 & \textbf{0.0401} & 0.1510 (0.0013) & 79.0\% \\
 \bottomrule
 \end{tabular}
-\caption{Calibration error $\mathrm{CE}(t^*)$ on the test sample (lower is better), with ten groups, at the population median event time $t^*$. Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}. Reduction is the gain divided by the mean entry-blind error.}
+\caption{Calibration error $\mathrm{CE}(t^*)$ on the test sample (lower is better), with ten groups, at the population median event time $t^*$. Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}. Reduction is the gain divided by the mean entry-blind error. Bold: the better of the entry-blind and entry-aware fits, where the gain exceeds two Monte Carlo standard errors.}
 \label{tab:calibration}
 \end{table}

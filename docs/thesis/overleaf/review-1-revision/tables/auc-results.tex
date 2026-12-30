@@ -7,19 +7,24 @@
 Scenario & Model & Entry-blind & Entry-aware & Gain (MCSE) \\
 \midrule
 1 & Cox & 0.6086 & 0.6085 & -0.00009 (0.00006) \\
-1 & RSF & 0.5729 & 0.5913 & 0.01834 (0.00081) \\
+ & RSF & 0.5729 & \textbf{0.5913} & 0.01834 (0.00081) \\
+\midrule
 2 & Cox & 0.8476 & 0.8476 & -0.00003 (0.00001) \\
-2 & RSF & 0.8731 & 0.8754 & 0.00238 (0.00014) \\
-3 & Cox & 0.8050 & 0.8048 & -0.00014 (0.00004) \\
-3 & RSF & 0.7874 & 0.8013 & 0.01394 (0.00031) \\
+ & RSF & 0.8731 & \textbf{0.8754} & 0.00238 (0.00014) \\
+\midrule
+3 & Cox & \textbf{0.8050} & 0.8048 & -0.00014 (0.00004) \\
+ & RSF & 0.7874 & \textbf{0.8013} & 0.01394 (0.00031) \\
+\midrule
 4 & Cox & 0.5831 & 0.5829 & -0.00015 (0.00012) \\
-4 & RSF & 0.6382 & 0.6556 & 0.01744 (0.00063) \\
+ & RSF & 0.6382 & \textbf{0.6556} & 0.01744 (0.00063) \\
+\midrule
 5 & Cox & 0.5006 & 0.5005 & -0.00014 (0.00031) \\
-5 & RSF & 0.7209 & 0.7471 & 0.02627 (0.00050) \\
+ & RSF & 0.7209 & \textbf{0.7471} & 0.02627 (0.00050) \\
+\midrule
 6 & Cox & 0.4996 & 0.4991 & -0.00050 (0.00042) \\
-6 & RSF & 0.5936 & 0.6273 & 0.03375 (0.00094) \\
+ & RSF & 0.5936 & \textbf{0.6273} & 0.03375 (0.00094) \\
 \bottomrule
 \end{tabular}
-\caption{Time-averaged AUC $\overline{\mathrm{AUC}}$ on the test sample (higher is better). Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}.}
+\caption{Time-averaged AUC $\overline{\mathrm{AUC}}$ on the test sample (higher is better). Gain is the mean paired improvement from using entry times: the drop in an error, or the rise in $C$ or AUC; positive values favor entry-aware fitting. Monte Carlo standard errors in parentheses. Replications: \SimReplicationsText{}. Bold: the better of the entry-blind and entry-aware fits, where the gain exceeds two Monte Carlo standard errors.}
 \label{tab:auc}
 \end{table}
