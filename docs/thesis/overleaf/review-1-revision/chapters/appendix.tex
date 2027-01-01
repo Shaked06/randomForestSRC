@@ -10,7 +10,8 @@ model is involved. Each row is one scenario:
         $S(t^*\mid X)$ in a sample of 5,000 from the population), with 40
         other subjects in grey. The dashed line marks $t^*$.
   \item \emph{Middle:} the hazard ratio of the high-risk to the low-risk
-        subject over time. A flat line means that proportional hazards hold.
+        subject over time, computed from the true model, so nothing is
+        estimated. A flat line means that proportional hazards hold.
   \item \emph{Right:} the true log cumulative hazard at $t^*$,
         $\log\Lambda(t^*\mid X)$, against its best linear fit in $X$
         (least squares over the same sample). Points on the diagonal, with
@@ -25,12 +26,35 @@ holds: the effect is V-shaped, so a linear function of $X$ explains almost
 nothing ($R^2\approx0$). This is why entry-aware Cox predicts almost the same
 survival for every group there (Figure~\ref{fig:calibration}).
 
+The middle panels only illustrate proportional hazards for one pair of
+subjects. Whether proportional hazards hold follows from the formula of each
+model (Section~\ref{sec:dgp}). They hold exactly when the hazard splits into a
+part that depends only on time and a part that depends only on the covariates,
+$h(t\mid X)=h_0(t)\,g(X)$, because then the time part cancels in the ratio of
+any two subjects. This is the case in Scenarios 1, 3 and 4. It is not the case
+in Scenario~2, where $X$ multiplies $t$ inside the exponential, or in
+Scenarios 5 and 6, where $X$ changes the shape of the Gamma and the location of
+the lognormal distribution.
+
+As a check, we applied the standard test of proportional hazards
+\citep{grambsch1994}, \texttt{survival::cox.zph}, to the entry-aware Cox fit
+on the training sample of every replication. At the 5\% level, it rejected
+proportional hazards in 4\%, 2\% and 9\% of the replications in Scenarios 1, 3
+and 4, where they hold. With 100 replications, rates near 5\% are what chance
+alone gives. The same holds when the only covariate is the true risk score
+(3--8\%). In Scenario~2 the test rejected in 98\% of the replications. In
+Scenarios 5 and 6, however, it rejected in only 4\%, although proportional
+hazards fail there. The test asks whether the coefficients of the fitted model
+change over time, and with a V-shaped effect the linear coefficients are near
+zero at all times. So a test on a fitted model can miss a violation; here we
+know the answer from the formulas.
+
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/true-models.png}
 \caption{The true model of each scenario. Left: true survival curves.
-Middle: hazard ratio of the high- to the low-risk subject (log scale; flat
-means proportional hazards). Right: true log cumulative hazard at $t^*$
+Middle: hazard ratio of the high- to the low-risk subject, from the true
+model (log scale; flat means proportional hazards). Right: true log cumulative hazard at $t^*$
 against its best linear fit in $X$ (on the diagonal means a linear effect).}
 \label{fig:true-models}
 \end{figure}
